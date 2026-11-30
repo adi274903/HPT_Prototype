@@ -502,6 +502,11 @@ class BuilderV3:
         query = self.render_persona(persona, service, hospital, payer, plan, drop_plan)
         g_hospital, g_payer, g_plan = gt_from_query(query, hospital, payer,
                                                     None if drop_plan else plan)
+        if drop_plan:
+            # The plan phrase is gone, but the payer name can still *contain* a plan
+            # name ("Univera Medicare Advantage"), and gt_from_query will bind it. A key
+            # scoped by a plan the question never names is the v2 defect in miniature.
+            g_plan = None
         sub = self.u.resolve_rows(code, g_hospital, g_payer, g_plan)
         self.emit("A2", code, query, unit["category"], self.u.key_ids(sub),
                   g_hospital, g_payer,

@@ -182,7 +182,10 @@ them as separate meta fields and picks ten combinations:
 
 The combination gives every axis at least two values, each axis changes the rendered text on
 its own (`test_every_persona_axis_changes_the_text`), and no two personas render the same
-template. A3's `framing` values live in `aliases.py` as third-person fragments ("wants plain
+template. When the low-recall persona drops the plan phrase, the payer name can still *contain* a plan
+name ("Univera Medicare Advantage") and `gt_from_query` will bind it; `gen_a2` nulls the plan in
+that case, so `step06_row_ids_plan_scoped` never narrows on a filter the question did not speak.
+A3's `framing` values live in `aliases.py` as third-person fragments ("wants plain
 language"); `codes_v3.FRAMING_SENTENCE` renders them as first-person sentences, because
 splicing the fragments in produced "I'm asking because wants plain language". Low recall either drops the plan (the key is then plan-free, derived from the
 rendered text) or appends a hedge — it never invents a fact the key needs.
