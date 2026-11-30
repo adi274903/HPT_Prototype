@@ -125,6 +125,16 @@ def test_pipeline_row_ids_equal_the_sql(targets):
 
 
 # ── 4 ───────────────────────────────────────────────────────────────────────
+def test_every_answer_case_has_a_key(targets):
+    """An "answer" case without a key is unscorable — the exact v2 defect we set out to fix."""
+    missing = [t["eval_id"] for t in targets.values()
+               if t["expected_behavior"] == "answer"
+               and (not t["step06_row_ids_pipeline"]
+                    or not t.get("row_key_scorable", True)
+                    or t["step07_expected_values"].get("min") is None)]
+    assert not missing, f"{len(missing)} answer cases carry no key: {missing[:5]}"
+
+
 def test_plan_scoped_is_subset_of_pipeline(targets):
     for target in targets.values():
         assert set(target["step06_row_ids_plan_scoped"]) <= set(target["step06_row_ids_pipeline"]), (

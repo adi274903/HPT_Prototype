@@ -6,7 +6,7 @@ subtype cases stated described none answer clarify abstain keyed
 A1         60     30        30    0     60       0       0    60
 A2         60     30        30    0     60       0       0    60
 A3         60     30        30    0     60       0       0    60
-B1         60     23        22   15     45      15       0    22
+B1         60     23        22   15     15      45       0    15
 B2         60     30        30    0     60       0       0    60
 B3         60     30        30    0     60       0       0    60
 B4         60     30        30    0     60       0       0    60
@@ -15,17 +15,12 @@ C2         60     30        30    0     60       0       0    60
 D1         60     30        30    0      0       0      60     0
 D2         60      0         0   60      0       0      60     0
 ----------------------------------------------------------------
-total     660    293       292   75    525      15     120
+total     660    293       292   75    495      45     120
 
 row keys
-  scorable: 502   not scorable: 158
-    no_inputs                  150
-    ambiguous_pool:55          2
-    ambiguous_pool:96          2
-    ambiguous_pool:60          2
-    ambiguous_pool:52          1
-    ambiguous_pool:76          1
-  pipeline rows per case: min 1 median 4 max 42
+  scorable: 495   not scorable: 165
+    no_inputs                  165
+  pipeline rows per case: min 1 median 4 max 36
   plan-scoped is a subset of pipeline: True
 
 C1 arithmetic

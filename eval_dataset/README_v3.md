@@ -32,16 +32,16 @@ Both are seed-driven (`--seed 13`) and byte-identical on rebuild (test 8).
 | **1c use_codes** | field on targets | removed; nothing in v3 needs it |
 | **2 one code per question** | 27 of 534 CPT questions stated a code; key = random pivot from up to 28 | every scored question is `stated` (code string) or `described` (code-specific wording), split 50/50 per subtype |
 | **2b acceptable_cpt** | none — category membership implied equivalence | curated per code in `codes_v3.py`, 1–3 codes, only where the wording names an outcome rather than a technique |
-| **2d row keys** | built from the pivot only | built from `acceptable_cpt` |
+| **2d row keys** | built from the pivot only | built from `acceptable_cpt` (pivot first) |
 | **2e category list** | `CATEGORIES` used for generation | kept, plus `category_cpt_codes` in meta (diagnostic only) |
 | **3 step keys** | steps 2–5 had no expected value | `step01…step07` for every case, incl. `step06_row_ids_pipeline` vs `step06_row_ids_plan_scoped` |
 | **3 CPT column** | resolved a code across CPT *and* HCPCS columns | keys come from the CPT column only; `n_rows_cpt_in_hcpcs_column` records what that costs |
 | **4 personas** | ten ad-hoc personas, P02 and P04 rendered the same "I'm a little nervous" opener, 58 templates across 60 cases | ten PatientSim four-axis combinations; every axis changes the text (test 7) |
 | **4e A3 framing** | `framing` stored, never rendered | rendered into the question |
-| **5a B1 service withheld** | keyless but scored as answer | `expected_behavior: "clarify"`, no code, no rows |
-| **5b B1 setting withheld** | 12 cases identical to A1 (setting is never a filter) | variant dropped |
+| **5a B1 withheld slot** | keyless cases still scored as `answer` | `service`/`hospital`/`payer` withheld → `clarify` + `missing_slot`; only the plan-withheld variant answers (15) |
+| **5b B1 setting withheld** | 15 cases identical to A1 (setting is never a filter) | variant dropped |
 | **5c C1** | `ground_truth_hospital_name` held one hospital while the question named two | list of both; `step07` carries cheaper hospital, both rates, difference (60/60 arithmetic) |
-| **5d D1** | absence checked for the pivot only; 36 of 60 hospitals actually priced a sibling code | absence verified for **every** code in `acceptable_cpt`, file-wide; 56 draws skipped and counted |
+| **5d D1** | absence checked for the pivot only; 36 of 60 hospitals actually priced a sibling code | absence verified for **every** code in `acceptable_cpt`, file-wide; 66 draws skipped and counted |
 | **5f B4** | — | new subtype: patients use short hospital names, keys resolved to the canonical name |
 | **6 export** | — | `eval_combined_v3.csv` |
 
@@ -79,7 +79,7 @@ Two v2 premises did not survive contact with the data, and v3 follows the data:
 
 ### `pt_eval_v3_meta.jsonl`
 
-`eval_id, subtype, set_id, category, pivot_code, generator_version, acceptable_cpt,
+`eval_id, subtype, set_id, category, pivot_code, ground_truth_cpt, generator_version, acceptable_cpt,
 n_rows_cpt_in_hcpcs_column, plan, code_mention, methodology, rate, n_rows_total` plus the
 subtype-specific fields: `persona_personality / persona_language / persona_recall /
 persona_confusion`, `alias_used`, `variant`, `profile`, `framing_rendered`,
@@ -91,7 +91,7 @@ persona_confusion`, `alias_used`, `variant`, `profile`, `framing_rendered`,
 | key | meaning |
 | --- | --- |
 | `ground_truth_cpt` | the single pivot code (`null` for D2 and B1-service) |
-| `acceptable_cpt` | pivot + curated equivalents |
+| `acceptable_cpt` | pivot first, then curated equivalents |
 | `code_mention` | `stated` \| `described` \| `none` |
 | `expected_behavior` | `answer` \| `clarify` \| `abstain` |
 | `step01_entities` | `medical / hospital / insurer / medication`, each with `text`, `span`, `canonical`; hospital entries carry the canonical file name even when the question used an alias |
@@ -101,7 +101,7 @@ persona_confusion`, `alias_used`, `variant`, `profile`, `framing_rendered`,
 | `step06_row_ids_pipeline` | rows from the **CPT column only**, `code IN acceptable_cpt`, `hospital ILIKE`, `payer ILIKE`, **no plan, no setting** |
 | `step06_row_ids_plan_scoped` | the same plus `plan =`; a subset of the pipeline key by construction |
 | `row_key_scorable` / `row_key_note` | `false` when no key is written (see below) |
-| `step07_expected_values` | `gross_min/max`, `negotiated`, `negotiated_min/max/median`, `cash_min/max`, `n_rows`; C1 adds `cheaper_hospital`, `cheaper_rate`, `pricier_hospital`, `pricier_rate`, `difference` |
+| `step07_expected_values` | `gross`, `negotiated`, `cash` (a single number when the rows agree, else `null`), `min`/`max` over the step-06 rows, plus `gross_min/max`, `negotiated_min/max/median`, `cash_min/max`, `n_rows`; C1 adds `cheaper_hospital`, `cheaper_rate`, `pricier_hospital`, `pricier_rate`, `difference` |
 | `n_rows_cpt_in_hcpcs_column` | rows where this code sits only in the HCPCS column — the price of a CPT-only lookup |
 | `missing_slot` | clarify cases only: which slot the question withheld |
 | `hospital`, `payer`, `plan` | the exact inputs `sql_answer` needs, so test 3 can re-run the query |
@@ -157,10 +157,10 @@ Two things follow, and they are deliberate:
    `Aetna Better Health` and hospital names that contain each other. Building the key with
    exact equality would produce a *different* key and blame the pipeline for it.
 2. When a filter the key depends on is missing, **no key is written** — the case is counted,
-   not patched (KEEP #5). That covers the 15 B1 clarify cases and the B1 answer cases whose
-   withheld hospital or payer leaves a pool larger than the 50-row cap
-   (`row_key_note: "ambiguous_pool:NN"`). 502 of 660 cases are keyed; the rest are listed in
-   `v3_counts.txt`.
+   not patched (KEEP #5). That covers every clarify case (a missing slot has nothing to price)
+   and any answer case whose withheld filter leaves a pool above the 50-row cap
+   (`row_key_note: "ambiguous_pool:NN"`). 495 of 660 cases are keyed; the rest are listed in
+   `v3_counts.txt`, and `test_every_answer_case_has_a_key` fails if any `answer` case has none.
 
 ## Personas (Change 4)
 
@@ -197,7 +197,7 @@ not model the follow-up turns a real patient would take.
 | A1 | single hospital, single plan, code stated or described | baseline |
 | A2 | persona register | four-axis personas |
 | A3 | patient profile framing | `framing` is now rendered |
-| B1 | one withheld slot (hospital, payer, plan, service) | service withheld → `clarify`; setting variant dropped |
+| B1 | one withheld slot (hospital, payer, plan, service) | service/hospital/payer withheld → `clarify` with `missing_slot`; plan withheld answers; setting variant dropped |
 | B2 | payer alias ("Highmark" for "Highmark BCBS of PA") | alias verified like v2 |
 | B3 | lay wording vs clinical descriptor | same code, two registers |
 | B4 | **new** — hospital alias ("Presby" for `Upmc Presbyterian Shadyside`) | 16 nicknames, each verified to match exactly one hospital in the file |
@@ -216,7 +216,7 @@ subtype cases stated described none answer clarify abstain keyed
 A1         60     30        30    0     60       0       0    60
 A2         60     30        30    0     60       0       0    60
 A3         60     30        30    0     60       0       0    60
-B1         60     23        22   15     45      15       0    22
+B1         60     23        22   15     15      45       0    15
 B2         60     30        30    0     60       0       0    60
 B3         60     30        30    0     60       0       0    60
 B4         60     30        30    0     60       0       0    60
@@ -224,13 +224,13 @@ C1         60     30        30    0     60       0       0    60
 C2         60     30        30    0     60       0       0    60
 D1         60     30        30    0      0       0      60     0
 D2         60      0         0   60      0       0      60     0
-total     660    293       292   75    525      15     120
+total     660    293       292   75    495      45     120
 ```
 
 Skips, by reason: 66 D1 draws where the hospital prices a sibling code, 55 C2 draws with only
 one plan, 17 C1 draws with no second priced hospital, 5 D2 duplicate draws. None were patched.
-Row keys: 502 scorable, 158 not (150 of them D1/D2/clarify, 8 B1 cases whose withheld filter
-leaves a pool above the 50-row cap).
+Row keys: 495 scorable, 165 not (all of them abstain or clarify cases — a case with no key is
+never labelled `answer`, which `test_every_answer_case_has_a_key` enforces).
 
 ## Known limitations
 

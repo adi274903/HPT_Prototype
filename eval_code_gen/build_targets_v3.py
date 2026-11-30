@@ -190,7 +190,13 @@ def step07(rows: List[Dict[str, Any]], subtype: str,
     cash = [r["cash"] for r in rows if r["cash"] is not None]
     out: Dict[str, Any] = {
         "n_rows": len(rows),
+        # the mail names these three outright; they are a single number only when the
+        # rows agree, which is the normal case (one plan, one code)
+        "gross": money(gross[0]) if len(set(gross)) == 1 and gross else None,
         "negotiated": money(rates[0]) if len(set(rates)) == 1 and rates else None,
+        "cash": money(cash[0]) if len(set(cash)) == 1 and cash else None,
+        "min": money(min(rates)) if rates else None,
+        "max": money(max(rates)) if rates else None,
         "negotiated_min": money(min(rates)) if rates else None,
         "negotiated_max": money(max(rates)) if rates else None,
         "negotiated_median": money(statistics.median(rates)) if rates else None,

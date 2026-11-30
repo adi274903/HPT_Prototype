@@ -216,7 +216,9 @@ ACCEPTABLE: Dict[str, Tuple[str, ...]] = _build_accept()
 
 
 def acceptable(code: str) -> Tuple[str, ...]:
-    return ACCEPTABLE.get(code, (code,))
+    """The pivot first, then its curated equivalents — spec: "the pivot plus any codes"."""
+    members = ACCEPTABLE.get(code, (code,))
+    return (code,) + tuple(sorted({c for c in members if c != code}))
 
 
 # ── PatientSim personas (Change 4) ──────────────────────────────────────────

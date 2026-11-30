@@ -272,6 +272,7 @@ class BuilderV3:
         self.cases.append(case)
         record = {"eval_id": eval_id, "subtype": subtype, "set_id": SET_OF[subtype],
                   "category": category, "pivot_code": pivot,
+                  "ground_truth_cpt": pivot,
                   "generator_version": GENERATOR_VERSION, **meta}
         if pivot:
             record["acceptable_cpt"] = accept
@@ -345,6 +346,15 @@ class BuilderV3:
                 rng=self.rng)
 
         g_hospital, g_payer, g_plan = gt_from_query(query, hospital, payer, plan)
+        if withheld in ("hospital", "payer"):
+            # A missing hospital or insurer is a missing required slot: the pipeline
+            # should ask, not price. Emitting these as "answer" left 23 cases with no
+            # key at all, which is exactly the "we can't tell which step failed" defect.
+            self.emit("B1", code, query, unit["category"], [], None, None,
+                      {"withheld_field": withheld, "missing_slot": withheld,
+                       "code_mention": mention, "expected_behavior": "clarify",
+                       "plan": g_plan})
+            return
         sub = self.u.resolve_rows(code, g_hospital, g_payer, g_plan)
         if len(sub) > ROW_CAP:
             self.skips["B1:key_truncated"] += 1
