@@ -1,5 +1,10 @@
 # `eval_dataset` — price-transparency evaluation set (v2)
 
+> **v3 supersedes this set for scoring.** v3 (660 CPT-only questions, one code per
+> question, an expected value for all seven pipeline steps) is documented in
+> [`README_v3.md`](README_v3.md); its files carry a `v3` suffix. Everything below still
+> describes the v2 files, which are unchanged.
+
 600 question/answer pairs asked against the published UPMC machine-readable file (MRF).
 Built so that every value in an answer key is a **lookup**, never a model's guess: the
 codes come from the two catalog CSVs the MedTE embedder was trained on, and the row ids
