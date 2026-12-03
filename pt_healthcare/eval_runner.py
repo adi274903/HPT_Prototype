@@ -555,6 +555,24 @@ class Pricer:
             "SELECT DISTINCT hospital FROM code_hospital WHERE hospital IS NOT NULL").fetchall()})
         self.payers = sorted({row[0] for row in self.con.execute(
             "SELECT DISTINCT payer FROM combos WHERE payer IS NOT NULL").fetchall()})
+        columns = {row[0] for row in self.con.execute("DESCRIBE code_hospital").fetchall()}
+        self._coverage_indexed = "code" in columns
+
+    def code_hospitals(self, code: str) -> Set[str]:
+        """Hospitals (lower case) that publish a price for ``code`` anywhere in the file.
+
+        Reads the indexed ``code_hospital`` table that prepare_eval_mrf.py builds; a DB
+        without it (tests, older builds) falls back to the CPT/HCPCS columns.
+        """
+        code = str(code).strip().upper()
+        if self._coverage_indexed:
+            sql = "SELECT DISTINCT lower(hospital) FROM code_hospital WHERE upper(code) = ?"
+            params: List[Any] = [code]
+        else:
+            sql = ("SELECT DISTINCT lower(hospital) FROM rows_ext WHERE (upper(trim(cpt)) = ? "
+                   "OR upper(trim(hcpcs)) = ?) AND rate IS NOT NULL")
+            params = [code, code]
+        return {row[0] for row in self.con.execute(sql, params).fetchall() if row[0]}
 
     def close(self) -> None:
         self.con.close()
@@ -733,14 +751,27 @@ class Runner:
                             "insurer": categorized["insurer"], "medication": categorized["medication"],
                             "cpt_candidates": candidate_cpt, "hcpcs_candidates": candidate_hcpcs}
         retrieved = {item["code"].upper() for item in candidate_cpt + candidate_hcpcs}
-        # Stated-code fast path: a code the user typed that exists in the catalog is the
-        # decision, and the model is not asked. In the A0 run (code only, 60 questions)
-        # the retriever found 0 of the stated codes and the model, facing junk candidates,
-        # returned "none", 01999 or nothing for 8. A code missing from the catalog (a typo,
-        # a retired code) falls through to the model.
-        stated = sorted(code for code in stated_codes(query)
-                        if self.known_codes is None or code in self.known_codes)
-        record["route"] = "stated_code" if stated else "model"
+        # Stated-code fast path: a code the user typed is the decision, and the model is
+        # not asked. In the A0 run (code only, 60 questions) the retriever found 0 of the
+        # stated codes and the model, facing junk candidates, returned "none", 01999 or
+        # nothing for 8. Each code is checked in the price DB before it reaches SQL:
+        #   priced somewhere in the file           -> route "stated_code"
+        #   a real code (catalog) priced nowhere    -> route "stated_code_unpriced": no
+        #     model substitute, so the answer says there is no published price
+        #   neither (a typo, a retired code)        -> route "model"
+        typed = sorted(stated_codes(query))
+        asked = {name.lower() for name in hospitals}
+        coverage = {code: self.pricer.code_hospitals(code) for code in typed}
+        record["stated_check"] = {
+            code: {"hospitals_pricing": len(covered),
+                   "at_asked_hospital": bool(asked & covered) if asked else None}
+            for code, covered in coverage.items()}
+        priced = [code for code in typed if coverage[code]]
+        unpriced = [code for code in typed if not coverage[code]
+                    and (self.known_codes is None or code in self.known_codes)]
+        stated = priced or unpriced
+        record["route"] = ("stated_code" if priced else
+                           "stated_code_unpriced" if unpriced else "model")
         if stated:
             decided: Dict[str, Any] = {"cpt_list": [c for c in stated if not is_hcpcs(c)],
                                        "hcpcs_list": [c for c in stated if is_hcpcs(c)]}

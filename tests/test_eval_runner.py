@@ -585,9 +585,21 @@ def test_a_stated_hcpcs_code_takes_the_fast_path(tmp_path):
     evaluate(dataset, db=_tiny_db(tmp_path / "tiny.duckdb"), client=client, out=out,
              report_path=None, progress=None)
     record = json.loads(out.read_text().splitlines()[0])
-    assert record["route"] == "stated_code"
+    # J1815 is a real HCPCS code (catalog) that no hospital in the tiny DB prices: the
+    # model is still skipped, and no substitute code reaches SQL
+    assert record["route"] == "stated_code_unpriced"
     assert record["codes_pred"] == ["J1815"]
+    assert record["stated_check"]["J1815"]["hospitals_pricing"] == 0
+    assert record["rows_pred"] == []
     assert client.calls == 3
+
+
+def test_the_price_db_is_checked_before_sql(tmp_path):
+    from pt_healthcare.eval_runner import Pricer
+
+    pricer = Pricer(str(_tiny_db(tmp_path / "tiny.duckdb")))
+    assert pricer.code_hospitals("77065") == {"upmc presbyterian"}
+    assert pricer.code_hospitals("j1815") == set()
 
 
 def test_the_model_may_override_the_retriever(tmp_path):
@@ -631,6 +643,7 @@ def test_a_stated_code_skips_the_model_decision(tmp_path):
     record = json.loads(out.read_text().splitlines()[0])
     assert record["route"] == "stated_code"
     assert record["codes_pred"] == ["77065"]
+    assert record["stated_check"]["77065"]["hospitals_pricing"] == 1
     assert client.calls == 3, "intent, extract, answer: no decide call"
     assert not any("Select billing-code candidates" in p for p in seen)
 
