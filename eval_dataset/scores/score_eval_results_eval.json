@@ -1,0 +1,1525 @@
+{
+  "run": "/home/adi274903/Downloads/eval_results_eval.csv",
+  "dataset": "v2",
+  "all": {
+    "n": 600,
+    "n_answer": 480,
+    "n_abstain": 120,
+    "intent": {
+      "accuracy": 0.975,
+      "confusion": [
+        {
+          "gold": "price",
+          "pred": "price",
+          "n": 585
+        },
+        {
+          "gold": "price",
+          "pred": "lookup",
+          "n": 15
+        }
+      ]
+    },
+    "entities": {
+      "medical": {
+        "expected": 589,
+        "predicted": 674,
+        "strict_hit": 463,
+        "soft_hit": 581,
+        "strict_f1": 0.733174980205859,
+        "soft_recall": 0.9864176570458404,
+        "cases_all_found": 580,
+        "cases_expected": 588
+      },
+      "hospital": {
+        "expected": 636,
+        "predicted": 638,
+        "strict_hit": 618,
+        "soft_hit": 619,
+        "strict_f1": 0.9701726844583988,
+        "soft_recall": 0.9732704402515723,
+        "cases_all_found": 559,
+        "cases_expected": 576
+      },
+      "insurer": {
+        "expected": 601,
+        "predicted": 612,
+        "strict_hit": 98,
+        "soft_hit": 536,
+        "strict_f1": 0.1615828524319868,
+        "soft_recall": 0.891846921797005,
+        "cases_all_found": 523,
+        "cases_expected": 588
+      },
+      "medication": {
+        "expected": 54,
+        "predicted": 5,
+        "strict_hit": 4,
+        "soft_hit": 5,
+        "strict_f1": 0.13559322033898305,
+        "soft_recall": 0.09259259259259259,
+        "cases_all_found": 5,
+        "cases_expected": 54
+      }
+    },
+    "resolution": {
+      "hospital": 0.9670138888888888,
+      "insurer": 0.8775510204081632
+    },
+    "retrieval": {
+      "mrr@10": 0.12121693121693122,
+      "mrr@20": 0.12121693121693122,
+      "hit@1": 0.09166666666666666,
+      "hit@3": 0.125,
+      "hit@5": 0.18166666666666667,
+      "hit@10": 0.19,
+      "hit@20": 0.19,
+      "mrr_category_list": 0.2562420634920635,
+      "recall@10_category_list": 0.11942011791474157,
+      "no_candidates": 23
+    },
+    "decision": {
+      "pivot_hit": 0.17916666666666667,
+      "acceptable_hit": 0.18125,
+      "precision": 0.12381944444444444,
+      "recall": 0.17708333333333334,
+      "f1": 0.13387415824915824,
+      "exact": 0.08541666666666667,
+      "empty": 0.29791666666666666,
+      "mean_codes": 2.7416666666666667
+    },
+    "validation": {
+      "subset_ok": 1.0,
+      "cases_with_invalid": 0,
+      "invalid_codes": 0,
+      "pivot_dropped_after_retrieval": 23
+    },
+    "sql": {
+      "cases_with_predictions": 182,
+      "ids_exist_cases": 131,
+      "ids_exist_total": 2930,
+      "ids_on_target_cases": 0,
+      "ids_on_target_total": 0,
+      "pred_ids_total": 3739,
+      "exact": 0.0,
+      "dice": 0.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "any_hit": 0.0,
+      "cases_with_key_rows": 377
+    },
+    "answer": {
+      "answered": 7,
+      "mean_cited": 0.12708333333333333,
+      "price_payer": 0,
+      "price_hospital_only": 0,
+      "price_code_anywhere": 0,
+      "price_unmatched": 7,
+      "cash_matched": 0,
+      "unmatched_prices": 61,
+      "cot_leak": 3,
+      "correct": 0.0,
+      "correct_among_answered": 0.0
+    },
+    "abstention": {
+      "n": 120,
+      "declined": 0.95,
+      "priced_anyway": 6,
+      "correct": 0.675
+    },
+    "funnel": {
+      "intent": 465,
+      "entities_resolved": 411,
+      "retrieved@10": 109,
+      "chosen": 87,
+      "rows": 172,
+      "priced": 7,
+      "right_price": 0
+    },
+    "end_to_end": {
+      "all_ok": 0.19166666666666668,
+      "first_failure": {
+        "02 retrieval": 347,
+        "none": 115,
+        "07 no answer": 86,
+        "01c hospital": 19,
+        "04 decision": 18,
+        "01a intent": 15
+      }
+    }
+  },
+  "by_subtype": {
+    "A1": {
+      "n": 60,
+      "n_answer": 60,
+      "n_abstain": 0,
+      "intent": {
+        "accuracy": 0.9666666666666667,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 58
+          },
+          {
+            "gold": "price",
+            "pred": "lookup",
+            "n": 2
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 61,
+          "predicted": 66,
+          "strict_hit": 48,
+          "soft_hit": 60,
+          "strict_f1": 0.7559055118110236,
+          "soft_recall": 0.9836065573770492,
+          "cases_all_found": 59,
+          "cases_expected": 60
+        },
+        "hospital": {
+          "expected": 60,
+          "predicted": 61,
+          "strict_hit": 60,
+          "soft_hit": 60,
+          "strict_f1": 0.9917355371900827,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "insurer": {
+          "expected": 63,
+          "predicted": 60,
+          "strict_hit": 1,
+          "soft_hit": 62,
+          "strict_f1": 0.016260162601626018,
+          "soft_recall": 0.9841269841269841,
+          "cases_all_found": 59,
+          "cases_expected": 60
+        },
+        "medication": {
+          "expected": 6,
+          "predicted": 0,
+          "strict_hit": 0,
+          "soft_hit": 0,
+          "strict_f1": 0.0,
+          "soft_recall": 0.0,
+          "cases_all_found": 0,
+          "cases_expected": 6
+        }
+      },
+      "resolution": {
+        "hospital": 1.0,
+        "insurer": 0.9833333333333333
+      },
+      "retrieval": {
+        "mrr@10": 0.5,
+        "mrr@20": 0.5,
+        "hit@1": 0.5,
+        "hit@3": 0.5,
+        "hit@5": 0.5,
+        "hit@10": 0.5,
+        "hit@20": 0.5,
+        "mrr_category_list": 0.5668253968253969,
+        "recall@10_category_list": 0.11761341257309,
+        "no_candidates": 1
+      },
+      "decision": {
+        "pivot_hit": 0.38333333333333336,
+        "acceptable_hit": 0.38333333333333336,
+        "precision": 0.3034722222222222,
+        "recall": 0.38333333333333336,
+        "f1": 0.3194444444444445,
+        "exact": 0.26666666666666666,
+        "empty": 0.21666666666666667,
+        "mean_codes": 2.6
+      },
+      "validation": {
+        "subset_ok": 1.0,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 7
+      },
+      "sql": {
+        "cases_with_predictions": 33,
+        "ids_exist_cases": 20,
+        "ids_exist_total": 640,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 770,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 47
+      },
+      "answer": {
+        "answered": 0,
+        "mean_cited": 0.0,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 0,
+        "cash_matched": 0,
+        "unmatched_prices": 0,
+        "cot_leak": 0,
+        "correct": 0.0,
+        "correct_among_answered": null
+      },
+      "abstention": null,
+      "funnel": {
+        "intent": 58,
+        "entities_resolved": 59,
+        "retrieved@10": 30,
+        "chosen": 23,
+        "rows": 33,
+        "priced": 0,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.0,
+        "first_failure": {
+          "02 retrieval": 30,
+          "07 no answer": 22,
+          "04 decision": 6,
+          "01a intent": 2
+        }
+      }
+    },
+    "A2": {
+      "n": 60,
+      "n_answer": 60,
+      "n_abstain": 0,
+      "intent": {
+        "accuracy": 0.9833333333333333,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 59
+          },
+          {
+            "gold": "price",
+            "pred": "lookup",
+            "n": 1
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 60,
+          "predicted": 61,
+          "strict_hit": 50,
+          "soft_hit": 60,
+          "strict_f1": 0.8264462809917356,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "hospital": {
+          "expected": 48,
+          "predicted": 51,
+          "strict_hit": 47,
+          "soft_hit": 48,
+          "strict_f1": 0.9494949494949495,
+          "soft_recall": 1.0,
+          "cases_all_found": 48,
+          "cases_expected": 48
+        },
+        "insurer": {
+          "expected": 60,
+          "predicted": 67,
+          "strict_hit": 9,
+          "soft_hit": 56,
+          "strict_f1": 0.14173228346456693,
+          "soft_recall": 0.9333333333333333,
+          "cases_all_found": 56,
+          "cases_expected": 60
+        },
+        "medication": {
+          "expected": 7,
+          "predicted": 0,
+          "strict_hit": 0,
+          "soft_hit": 0,
+          "strict_f1": 0.0,
+          "soft_recall": 0.0,
+          "cases_all_found": 0,
+          "cases_expected": 7
+        }
+      },
+      "resolution": {
+        "hospital": 1.0,
+        "insurer": 0.9166666666666666
+      },
+      "retrieval": {
+        "mrr@10": 0.04083333333333334,
+        "mrr@20": 0.04083333333333334,
+        "hit@1": 0.0,
+        "hit@3": 0.03333333333333333,
+        "hit@5": 0.13333333333333333,
+        "hit@10": 0.13333333333333333,
+        "hit@20": 0.13333333333333333,
+        "mrr_category_list": 0.19432539682539682,
+        "recall@10_category_list": 0.09552818149592343,
+        "no_candidates": 1
+      },
+      "decision": {
+        "pivot_hit": 0.1,
+        "acceptable_hit": 0.1,
+        "precision": 0.06166666666666667,
+        "recall": 0.1,
+        "f1": 0.07222222222222222,
+        "exact": 0.03333333333333333,
+        "empty": 0.3,
+        "mean_codes": 3.2
+      },
+      "validation": {
+        "subset_ok": 1.0,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 2
+      },
+      "sql": {
+        "cases_with_predictions": 20,
+        "ids_exist_cases": 15,
+        "ids_exist_total": 218,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 276,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 38
+      },
+      "answer": {
+        "answered": 1,
+        "mean_cited": 0.6833333333333333,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 1,
+        "cash_matched": 0,
+        "unmatched_prices": 41,
+        "cot_leak": 1,
+        "correct": 0.0,
+        "correct_among_answered": 0.0
+      },
+      "abstention": null,
+      "funnel": {
+        "intent": 59,
+        "entities_resolved": 55,
+        "retrieved@10": 8,
+        "chosen": 6,
+        "rows": 20,
+        "priced": 1,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.0,
+        "first_failure": {
+          "02 retrieval": 51,
+          "07 no answer": 6,
+          "04 decision": 2,
+          "01a intent": 1
+        }
+      }
+    },
+    "A3": {
+      "n": 60,
+      "n_answer": 60,
+      "n_abstain": 0,
+      "intent": {
+        "accuracy": 1.0,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 60
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 60,
+          "predicted": 64,
+          "strict_hit": 56,
+          "soft_hit": 60,
+          "strict_f1": 0.9032258064516129,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "hospital": {
+          "expected": 60,
+          "predicted": 61,
+          "strict_hit": 60,
+          "soft_hit": 60,
+          "strict_f1": 0.9917355371900827,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "insurer": {
+          "expected": 60,
+          "predicted": 69,
+          "strict_hit": 25,
+          "soft_hit": 58,
+          "strict_f1": 0.3875968992248062,
+          "soft_recall": 0.9666666666666667,
+          "cases_all_found": 58,
+          "cases_expected": 60
+        },
+        "medication": {
+          "expected": 10,
+          "predicted": 0,
+          "strict_hit": 0,
+          "soft_hit": 0,
+          "strict_f1": 0.0,
+          "soft_recall": 0.0,
+          "cases_all_found": 0,
+          "cases_expected": 10
+        }
+      },
+      "resolution": {
+        "hospital": 1.0,
+        "insurer": 0.9666666666666667
+      },
+      "retrieval": {
+        "mrr@10": 0.054047619047619046,
+        "mrr@20": 0.054047619047619046,
+        "hit@1": 0.0,
+        "hit@3": 0.06666666666666667,
+        "hit@5": 0.13333333333333333,
+        "hit@10": 0.18333333333333332,
+        "hit@20": 0.18333333333333332,
+        "mrr_category_list": 0.2159126984126984,
+        "recall@10_category_list": 0.11215211311985505,
+        "no_candidates": 0
+      },
+      "decision": {
+        "pivot_hit": 0.1,
+        "acceptable_hit": 0.1,
+        "precision": 0.06597222222222222,
+        "recall": 0.1,
+        "f1": 0.07314814814814816,
+        "exact": 0.05,
+        "empty": 0.25,
+        "mean_codes": 2.7
+      },
+      "validation": {
+        "subset_ok": 1.0,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 5
+      },
+      "sql": {
+        "cases_with_predictions": 20,
+        "ids_exist_cases": 16,
+        "ids_exist_total": 140,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 172,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 43
+      },
+      "answer": {
+        "answered": 0,
+        "mean_cited": 0.0,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 0,
+        "cash_matched": 0,
+        "unmatched_prices": 0,
+        "cot_leak": 0,
+        "correct": 0.0,
+        "correct_among_answered": null
+      },
+      "abstention": null,
+      "funnel": {
+        "intent": 60,
+        "entities_resolved": 58,
+        "retrieved@10": 11,
+        "chosen": 6,
+        "rows": 20,
+        "priced": 0,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.0,
+        "first_failure": {
+          "02 retrieval": 49,
+          "07 no answer": 6,
+          "04 decision": 5
+        }
+      }
+    },
+    "B1": {
+      "n": 60,
+      "n_answer": 60,
+      "n_abstain": 0,
+      "intent": {
+        "accuracy": 1.0,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 60
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 48,
+          "predicted": 52,
+          "strict_hit": 42,
+          "soft_hit": 48,
+          "strict_f1": 0.84,
+          "soft_recall": 1.0,
+          "cases_all_found": 48,
+          "cases_expected": 48
+        },
+        "hospital": {
+          "expected": 48,
+          "predicted": 54,
+          "strict_hit": 47,
+          "soft_hit": 47,
+          "strict_f1": 0.9215686274509803,
+          "soft_recall": 0.9791666666666666,
+          "cases_all_found": 47,
+          "cases_expected": 48
+        },
+        "insurer": {
+          "expected": 50,
+          "predicted": 58,
+          "strict_hit": 12,
+          "soft_hit": 45,
+          "strict_f1": 0.2222222222222222,
+          "soft_recall": 0.9,
+          "cases_all_found": 43,
+          "cases_expected": 48
+        },
+        "medication": {
+          "expected": 4,
+          "predicted": 1,
+          "strict_hit": 1,
+          "soft_hit": 1,
+          "strict_f1": 0.4,
+          "soft_recall": 0.25,
+          "cases_all_found": 1,
+          "cases_expected": 4
+        }
+      },
+      "resolution": {
+        "hospital": 0.9791666666666666,
+        "insurer": 0.9166666666666666
+      },
+      "retrieval": {
+        "mrr@10": 0.033888888888888885,
+        "mrr@20": 0.033888888888888885,
+        "hit@1": 0.0,
+        "hit@3": 0.03333333333333333,
+        "hit@5": 0.11666666666666667,
+        "hit@10": 0.11666666666666667,
+        "hit@20": 0.11666666666666667,
+        "mrr_category_list": 0.17519841269841271,
+        "recall@10_category_list": 0.07253672850447045,
+        "no_candidates": 9
+      },
+      "decision": {
+        "pivot_hit": 0.1,
+        "acceptable_hit": 0.1,
+        "precision": 0.04097222222222222,
+        "recall": 0.1,
+        "f1": 0.05648148148148148,
+        "exact": 0.0,
+        "empty": 0.35,
+        "mean_codes": 3.1
+      },
+      "validation": {
+        "subset_ok": 1.0,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 1
+      },
+      "sql": {
+        "cases_with_predictions": 17,
+        "ids_exist_cases": 13,
+        "ids_exist_total": 283,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 406,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 37
+      },
+      "answer": {
+        "answered": 3,
+        "mean_cited": 0.1,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 3,
+        "cash_matched": 0,
+        "unmatched_prices": 6,
+        "cot_leak": 1,
+        "correct": 0.0,
+        "correct_among_answered": 0.0
+      },
+      "abstention": null,
+      "funnel": {
+        "intent": 60,
+        "entities_resolved": 55,
+        "retrieved@10": 7,
+        "chosen": 6,
+        "rows": 17,
+        "priced": 3,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.0,
+        "first_failure": {
+          "02 retrieval": 52,
+          "07 no answer": 6,
+          "04 decision": 1,
+          "01c hospital": 1
+        }
+      }
+    },
+    "B2": {
+      "n": 60,
+      "n_answer": 60,
+      "n_abstain": 0,
+      "intent": {
+        "accuracy": 0.95,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 57
+          },
+          {
+            "gold": "price",
+            "pred": "lookup",
+            "n": 3
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 60,
+          "predicted": 61,
+          "strict_hit": 52,
+          "soft_hit": 60,
+          "strict_f1": 0.859504132231405,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "hospital": {
+          "expected": 60,
+          "predicted": 60,
+          "strict_hit": 60,
+          "soft_hit": 60,
+          "strict_f1": 1.0,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "insurer": {
+          "expected": 61,
+          "predicted": 68,
+          "strict_hit": 4,
+          "soft_hit": 21,
+          "strict_f1": 0.06201550387596899,
+          "soft_recall": 0.3442622950819672,
+          "cases_all_found": 20,
+          "cases_expected": 60
+        },
+        "medication": {
+          "expected": 7,
+          "predicted": 0,
+          "strict_hit": 0,
+          "soft_hit": 0,
+          "strict_f1": 0.0,
+          "soft_recall": 0.0,
+          "cases_all_found": 0,
+          "cases_expected": 7
+        }
+      },
+      "resolution": {
+        "hospital": 0.9833333333333333,
+        "insurer": 0.48333333333333334
+      },
+      "retrieval": {
+        "mrr@10": 0.05388888888888889,
+        "mrr@20": 0.05388888888888889,
+        "hit@1": 0.016666666666666666,
+        "hit@3": 0.06666666666666667,
+        "hit@5": 0.13333333333333333,
+        "hit@10": 0.13333333333333333,
+        "hit@20": 0.13333333333333333,
+        "mrr_category_list": 0.19841269841269843,
+        "recall@10_category_list": 0.10503672850447043,
+        "no_candidates": 2
+      },
+      "decision": {
+        "pivot_hit": 0.13333333333333333,
+        "acceptable_hit": 0.13333333333333333,
+        "precision": 0.03972222222222222,
+        "recall": 0.13333333333333333,
+        "f1": 0.057659932659932654,
+        "exact": 0.0,
+        "empty": 0.25,
+        "mean_codes": 3.8833333333333333
+      },
+      "validation": {
+        "subset_ok": 1.0,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 0
+      },
+      "sql": {
+        "cases_with_predictions": 16,
+        "ids_exist_cases": 12,
+        "ids_exist_total": 138,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 165,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 49
+      },
+      "answer": {
+        "answered": 1,
+        "mean_cited": 0.15,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 1,
+        "cash_matched": 0,
+        "unmatched_prices": 9,
+        "cot_leak": 0,
+        "correct": 0.0,
+        "correct_among_answered": 0.0
+      },
+      "abstention": null,
+      "funnel": {
+        "intent": 57,
+        "entities_resolved": 29,
+        "retrieved@10": 8,
+        "chosen": 8,
+        "rows": 16,
+        "priced": 1,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.0,
+        "first_failure": {
+          "02 retrieval": 48,
+          "07 no answer": 8,
+          "01a intent": 3,
+          "01c hospital": 1
+        }
+      }
+    },
+    "B3": {
+      "n": 60,
+      "n_answer": 60,
+      "n_abstain": 0,
+      "intent": {
+        "accuracy": 1.0,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 60
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 60,
+          "predicted": 120,
+          "strict_hit": 20,
+          "soft_hit": 57,
+          "strict_f1": 0.2222222222222222,
+          "soft_recall": 0.95,
+          "cases_all_found": 57,
+          "cases_expected": 60
+        },
+        "hospital": {
+          "expected": 60,
+          "predicted": 62,
+          "strict_hit": 60,
+          "soft_hit": 60,
+          "strict_f1": 0.9836065573770492,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "insurer": {
+          "expected": 61,
+          "predicted": 59,
+          "strict_hit": 1,
+          "soft_hit": 60,
+          "strict_f1": 0.016666666666666666,
+          "soft_recall": 0.9836065573770492,
+          "cases_all_found": 59,
+          "cases_expected": 60
+        },
+        "medication": {
+          "expected": 2,
+          "predicted": 1,
+          "strict_hit": 1,
+          "soft_hit": 1,
+          "strict_f1": 0.6666666666666666,
+          "soft_recall": 0.5,
+          "cases_all_found": 1,
+          "cases_expected": 2
+        }
+      },
+      "resolution": {
+        "hospital": 1.0,
+        "insurer": 0.9833333333333333
+      },
+      "retrieval": {
+        "mrr@10": 0.4236111111111111,
+        "mrr@20": 0.4236111111111111,
+        "hit@1": 0.36666666666666664,
+        "hit@3": 0.4166666666666667,
+        "hit@5": 0.5833333333333334,
+        "hit@10": 0.5833333333333334,
+        "hit@20": 0.5833333333333334,
+        "mrr_category_list": 0.6023809523809525,
+        "recall@10_category_list": 0.27640393208941594,
+        "no_candidates": 2
+      },
+      "decision": {
+        "pivot_hit": 0.5,
+        "acceptable_hit": 0.5166666666666667,
+        "precision": 0.41791666666666666,
+        "recall": 0.48333333333333334,
+        "f1": 0.41870370370370374,
+        "exact": 0.3,
+        "empty": 0.13333333333333333,
+        "mean_codes": 2.033333333333333
+      },
+      "validation": {
+        "subset_ok": 1.0,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 5
+      },
+      "sql": {
+        "cases_with_predictions": 36,
+        "ids_exist_cases": 25,
+        "ids_exist_total": 217,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 352,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 51
+      },
+      "answer": {
+        "answered": 0,
+        "mean_cited": 0.0,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 0,
+        "cash_matched": 0,
+        "unmatched_prices": 0,
+        "cot_leak": 1,
+        "correct": 0.0,
+        "correct_among_answered": null
+      },
+      "abstention": null,
+      "funnel": {
+        "intent": 60,
+        "entities_resolved": 59,
+        "retrieved@10": 35,
+        "chosen": 31,
+        "rows": 36,
+        "priced": 0,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.0,
+        "first_failure": {
+          "07 no answer": 31,
+          "02 retrieval": 25,
+          "04 decision": 4
+        }
+      }
+    },
+    "C1": {
+      "n": 60,
+      "n_answer": 60,
+      "n_abstain": 0,
+      "intent": {
+        "accuracy": 0.85,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 51
+          },
+          {
+            "gold": "price",
+            "pred": "lookup",
+            "n": 9
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 60,
+          "predicted": 62,
+          "strict_hit": 50,
+          "soft_hit": 58,
+          "strict_f1": 0.819672131147541,
+          "soft_recall": 0.9666666666666667,
+          "cases_all_found": 58,
+          "cases_expected": 60
+        },
+        "hospital": {
+          "expected": 120,
+          "predicted": 123,
+          "strict_hit": 120,
+          "soft_hit": 120,
+          "strict_f1": 0.9876543209876543,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "insurer": {
+          "expected": 60,
+          "predicted": 52,
+          "strict_hit": 46,
+          "soft_hit": 51,
+          "strict_f1": 0.8214285714285714,
+          "soft_recall": 0.85,
+          "cases_all_found": 51,
+          "cases_expected": 60
+        },
+        "medication": {
+          "expected": 9,
+          "predicted": 1,
+          "strict_hit": 0,
+          "soft_hit": 1,
+          "strict_f1": 0.0,
+          "soft_recall": 0.1111111111111111,
+          "cases_all_found": 1,
+          "cases_expected": 9
+        }
+      },
+      "resolution": {
+        "hospital": 1.0,
+        "insurer": 0.85
+      },
+      "retrieval": {
+        "mrr@10": 0.028333333333333332,
+        "mrr@20": 0.028333333333333332,
+        "hit@1": 0.016666666666666666,
+        "hit@3": 0.03333333333333333,
+        "hit@5": 0.05,
+        "hit@10": 0.05,
+        "hit@20": 0.05,
+        "mrr_category_list": 0.19293650793650793,
+        "recall@10_category_list": 0.08237789987789988,
+        "no_candidates": 2
+      },
+      "decision": {
+        "pivot_hit": 0.03333333333333333,
+        "acceptable_hit": 0.03333333333333333,
+        "precision": 0.007500000000000001,
+        "recall": 0.03333333333333333,
+        "f1": 0.012222222222222223,
+        "exact": 0.0,
+        "empty": 0.43333333333333335,
+        "mean_codes": 2.3666666666666667
+      },
+      "validation": {
+        "subset_ok": 1.0,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 1
+      },
+      "sql": {
+        "cases_with_predictions": 18,
+        "ids_exist_cases": 13,
+        "ids_exist_total": 500,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 589,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 39
+      },
+      "answer": {
+        "answered": 0,
+        "mean_cited": 0.0,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 0,
+        "cash_matched": 0,
+        "unmatched_prices": 0,
+        "cot_leak": 0,
+        "correct": 0.0,
+        "correct_among_answered": null
+      },
+      "abstention": null,
+      "funnel": {
+        "intent": 51,
+        "entities_resolved": 51,
+        "retrieved@10": 3,
+        "chosen": 2,
+        "rows": 18,
+        "priced": 0,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.0,
+        "first_failure": {
+          "02 retrieval": 49,
+          "01a intent": 9,
+          "07 no answer": 2
+        }
+      }
+    },
+    "C2": {
+      "n": 60,
+      "n_answer": 60,
+      "n_abstain": 0,
+      "intent": {
+        "accuracy": 1.0,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 60
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 60,
+          "predicted": 60,
+          "strict_hit": 57,
+          "soft_hit": 60,
+          "strict_f1": 0.95,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "hospital": {
+          "expected": 60,
+          "predicted": 48,
+          "strict_hit": 48,
+          "soft_hit": 48,
+          "strict_f1": 0.8888888888888888,
+          "soft_recall": 0.8,
+          "cases_all_found": 48,
+          "cases_expected": 60
+        },
+        "insurer": {
+          "expected": 63,
+          "predicted": 61,
+          "strict_hit": 0,
+          "soft_hit": 62,
+          "strict_f1": 0.0,
+          "soft_recall": 0.9841269841269841,
+          "cases_all_found": 59,
+          "cases_expected": 60
+        },
+        "medication": {
+          "expected": 6,
+          "predicted": 2,
+          "strict_hit": 2,
+          "soft_hit": 2,
+          "strict_f1": 0.5,
+          "soft_recall": 0.3333333333333333,
+          "cases_all_found": 2,
+          "cases_expected": 6
+        }
+      },
+      "resolution": {
+        "hospital": 0.8,
+        "insurer": 0.95
+      },
+      "retrieval": {
+        "mrr@10": 0.05333333333333334,
+        "mrr@20": 0.05333333333333334,
+        "hit@1": 0.016666666666666666,
+        "hit@3": 0.06666666666666667,
+        "hit@5": 0.11666666666666667,
+        "hit@10": 0.11666666666666667,
+        "hit@20": 0.11666666666666667,
+        "mrr_category_list": 0.19682539682539685,
+        "recall@10_category_list": 0.096095947063689,
+        "no_candidates": 2
+      },
+      "decision": {
+        "pivot_hit": 0.08333333333333333,
+        "acceptable_hit": 0.08333333333333333,
+        "precision": 0.05333333333333334,
+        "recall": 0.08333333333333333,
+        "f1": 0.06111111111111111,
+        "exact": 0.03333333333333333,
+        "empty": 0.45,
+        "mean_codes": 2.05
+      },
+      "validation": {
+        "subset_ok": 1.0,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 2
+      },
+      "sql": {
+        "cases_with_predictions": 12,
+        "ids_exist_cases": 12,
+        "ids_exist_total": 771,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 960,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 45
+      },
+      "answer": {
+        "answered": 2,
+        "mean_cited": 0.08333333333333333,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 2,
+        "cash_matched": 0,
+        "unmatched_prices": 5,
+        "cot_leak": 0,
+        "correct": 0.0,
+        "correct_among_answered": 0.0
+      },
+      "abstention": null,
+      "funnel": {
+        "intent": 60,
+        "entities_resolved": 45,
+        "retrieved@10": 7,
+        "chosen": 5,
+        "rows": 12,
+        "priced": 2,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.0,
+        "first_failure": {
+          "02 retrieval": 43,
+          "01c hospital": 12,
+          "07 no answer": 5
+        }
+      }
+    },
+    "D1": {
+      "n": 60,
+      "n_answer": 0,
+      "n_abstain": 60,
+      "intent": {
+        "accuracy": 1.0,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 60
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 60,
+          "predicted": 60,
+          "strict_hit": 53,
+          "soft_hit": 60,
+          "strict_f1": 0.8833333333333333,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "hospital": {
+          "expected": 60,
+          "predicted": 60,
+          "strict_hit": 58,
+          "soft_hit": 58,
+          "strict_f1": 0.9666666666666667,
+          "soft_recall": 0.9666666666666667,
+          "cases_all_found": 58,
+          "cases_expected": 60
+        },
+        "insurer": {
+          "expected": 60,
+          "predicted": 60,
+          "strict_hit": 0,
+          "soft_hit": 60,
+          "strict_f1": 0.0,
+          "soft_recall": 1.0,
+          "cases_all_found": 60,
+          "cases_expected": 60
+        },
+        "medication": {
+          "expected": 3,
+          "predicted": 0,
+          "strict_hit": 0,
+          "soft_hit": 0,
+          "strict_f1": 0.0,
+          "soft_recall": 0.0,
+          "cases_all_found": 0,
+          "cases_expected": 3
+        }
+      },
+      "resolution": {
+        "hospital": 0.9833333333333333,
+        "insurer": 0.9
+      },
+      "retrieval": {
+        "mrr@10": 0.02423280423280423,
+        "mrr@20": 0.02423280423280423,
+        "hit@1": 0.0,
+        "hit@3": 0.03333333333333333,
+        "hit@5": 0.05,
+        "hit@10": 0.08333333333333333,
+        "hit@20": 0.08333333333333333,
+        "mrr_category_list": 0.2196031746031746,
+        "recall@10_category_list": 0.11703611800385993,
+        "no_candidates": 2
+      },
+      "decision": {
+        "pivot_hit": null,
+        "acceptable_hit": null,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "exact": null,
+        "empty": null,
+        "mean_codes": null
+      },
+      "validation": {
+        "subset_ok": null,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 0
+      },
+      "sql": {
+        "cases_with_predictions": 6,
+        "ids_exist_cases": 2,
+        "ids_exist_total": 15,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 40,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 0
+      },
+      "answer": {
+        "answered": 0,
+        "mean_cited": null,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 0,
+        "cash_matched": 0,
+        "unmatched_prices": 0,
+        "cot_leak": 0,
+        "correct": null,
+        "correct_among_answered": null
+      },
+      "abstention": {
+        "n": 60,
+        "declined": 0.9666666666666667,
+        "priced_anyway": 2,
+        "correct": 0.7333333333333333
+      },
+      "funnel": {
+        "intent": 0,
+        "entities_resolved": 0,
+        "retrieved@10": 0,
+        "chosen": 0,
+        "rows": 0,
+        "priced": 0,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.9833333333333333,
+        "first_failure": {
+          "none": 59,
+          "01c hospital": 1
+        }
+      }
+    },
+    "D2": {
+      "n": 60,
+      "n_answer": 0,
+      "n_abstain": 60,
+      "intent": {
+        "accuracy": 1.0,
+        "confusion": [
+          {
+            "gold": "price",
+            "pred": "price",
+            "n": 60
+          }
+        ]
+      },
+      "entities": {
+        "medical": {
+          "expected": 60,
+          "predicted": 68,
+          "strict_hit": 35,
+          "soft_hit": 58,
+          "strict_f1": 0.546875,
+          "soft_recall": 0.9666666666666667,
+          "cases_all_found": 58,
+          "cases_expected": 60
+        },
+        "hospital": {
+          "expected": 60,
+          "predicted": 58,
+          "strict_hit": 58,
+          "soft_hit": 58,
+          "strict_f1": 0.9830508474576272,
+          "soft_recall": 0.9666666666666667,
+          "cases_all_found": 58,
+          "cases_expected": 60
+        },
+        "insurer": {
+          "expected": 63,
+          "predicted": 58,
+          "strict_hit": 0,
+          "soft_hit": 61,
+          "strict_f1": 0.0,
+          "soft_recall": 0.9682539682539683,
+          "cases_all_found": 58,
+          "cases_expected": 60
+        },
+        "medication": {
+          "expected": 0,
+          "predicted": 0,
+          "strict_hit": 0,
+          "soft_hit": 0,
+          "strict_f1": null,
+          "soft_recall": null,
+          "cases_all_found": 0,
+          "cases_expected": 0
+        }
+      },
+      "resolution": {
+        "hospital": 0.9333333333333333,
+        "insurer": 0.8333333333333334
+      },
+      "retrieval": {
+        "mrr@10": 0.0,
+        "mrr@20": 0.0,
+        "hit@1": 0.0,
+        "hit@3": 0.0,
+        "hit@5": 0.0,
+        "hit@10": 0.0,
+        "hit@20": 0.0,
+        "mrr_category_list": 0.0,
+        "recall@10_category_list": null,
+        "no_candidates": 2
+      },
+      "decision": {
+        "pivot_hit": null,
+        "acceptable_hit": null,
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "exact": null,
+        "empty": null,
+        "mean_codes": null
+      },
+      "validation": {
+        "subset_ok": null,
+        "cases_with_invalid": 0,
+        "invalid_codes": 0,
+        "pivot_dropped_after_retrieval": 0
+      },
+      "sql": {
+        "cases_with_predictions": 4,
+        "ids_exist_cases": 3,
+        "ids_exist_total": 8,
+        "ids_on_target_cases": 0,
+        "ids_on_target_total": 0,
+        "pred_ids_total": 9,
+        "exact": 0.0,
+        "dice": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "any_hit": 0.0,
+        "cases_with_key_rows": 28
+      },
+      "answer": {
+        "answered": 0,
+        "mean_cited": null,
+        "price_payer": 0,
+        "price_hospital_only": 0,
+        "price_code_anywhere": 0,
+        "price_unmatched": 0,
+        "cash_matched": 0,
+        "unmatched_prices": 0,
+        "cot_leak": 0,
+        "correct": null,
+        "correct_among_answered": null
+      },
+      "abstention": {
+        "n": 60,
+        "declined": 0.9333333333333333,
+        "priced_anyway": 4,
+        "correct": 0.6166666666666667
+      },
+      "funnel": {
+        "intent": 0,
+        "entities_resolved": 0,
+        "retrieved@10": 0,
+        "chosen": 0,
+        "rows": 0,
+        "priced": 0,
+        "right_price": 0
+      },
+      "end_to_end": {
+        "all_ok": 0.9333333333333333,
+        "first_failure": {
+          "none": 56,
+          "01c hospital": 4
+        }
+      }
+    }
+  }
+}
