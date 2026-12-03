@@ -10,7 +10,7 @@ v2 files are untouched. v3 lives beside them with a `v3` suffix.
 
 | file | what it is |
 | --- | --- |
-| `pt_eval_v3.jsonl` | 660 questions, same seven keys as v2 (a v2 consumer can read it) |
+| `pt_eval_v3.jsonl` | 720 questions (660 + 60 A0), same seven keys as v2 (a v2 consumer can read it) |
 | `pt_eval_v3_meta.jsonl` | per-case generation facts: subtype, code, mention, plan, persona, alias |
 | `pt_eval_v3_targets.jsonl` | the answer key: an expected value for every one of the seven steps |
 | `eval_combined_v3.csv` | flat export for the retrieval script (10 columns, exact order) |
@@ -197,6 +197,7 @@ not model the follow-up turns a real patient would take.
 
 | subtype | probes | note |
 | --- | --- | --- |
+| A0 | **new (v3.1)** — direct CPT: the code is the only service reference ("CPT 45378 at Upmc Mercy with Aetna Commercial") | `code_mention: "code_only"`; generated last so the 660 earlier cases are byte-identical |
 | A1 | single hospital, single plan, code stated or described | baseline |
 | A2 | persona register | four-axis personas |
 | A3 | patient profile framing | `framing` is now rendered |
@@ -212,10 +213,12 @@ not model the follow-up turns a real patient would take.
 ## Counts
 
 ```
-v3 cases: 660  (v2 was 600, incl. 86 HCPCS/INSULIN cases)
+v3 cases: 720  (v2 was 600, incl. 86 HCPCS/INSULIN cases)
 codes covered: 119 of 154 curated CPT codes
 
 subtype cases stated described none answer clarify abstain keyed
+----------------------------------------------------------------
+A0         60      0         0    0     60       0       0    60
 A1         60     30        30    0     60       0       0    60
 A2         60     30        30    0     60       0       0    60
 A3         60     30        30    0     60       0       0    60
@@ -227,7 +230,8 @@ C1         60     30        30    0     60       0       0    60
 C2         60     30        30    0     60       0       0    60
 D1         60     30        30    0      0       0      60     0
 D2         60      0         0   60      0       0      60     0
-total     660    293       292   75    495      45     120
+----------------------------------------------------------------
+total     720    293       292  135    555      45     120
 ```
 
 Skips, by reason: 66 D1 draws where the hospital prices a sibling code, 55 C2 draws with only

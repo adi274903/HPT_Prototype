@@ -50,7 +50,7 @@ ABSTAIN_CUES = ("don't have", "do not have", "not available", "no negotiated", "
                 "not in the", "unable to find", "no matching", "isn't listed", "not listed",
                 "no coverage", "not covered")
 SUFFIXES = tuple(f"_{s}" for s in
-                 ("A1", "A2", "A3", "B1", "B2", "B3", "B4", "C1", "C2", "D1", "D2"))
+                 ("A0", "A1", "A2", "A3", "B1", "B2", "B3", "B4", "C1", "C2", "D1", "D2"))
 
 
 # ── helpers ────────────────────────────────────────────────────────────────

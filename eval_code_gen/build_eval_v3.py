@@ -39,8 +39,11 @@ from build_eval_v2 import (CODE_RX, ROW_CAP, Universe, clinical_text,  # noqa: E
                            gt_from_query, money, pick)
 from categories import CATEGORIES, load_catalog  # noqa: E402
 
-SUBTYPES = ("A1", "A2", "A3", "B1", "B2", "B3", "B4", "C1", "C2", "D1", "D2")
-SET_OF = {"A1": "S1", "B1": "S1", "B2": "S1", "B3": "S1", "B4": "S1",
+SUBTYPES = ("A0", "A1", "A2", "A3", "B1", "B2", "B3", "B4", "C1", "C2", "D1", "D2")
+# A0 is drawn last so the 660 cases built before it existed stay byte-identical:
+# every subtype shares one RNG and one pool cursor.
+GEN_ORDER = SUBTYPES[1:] + ("A0",)
+SET_OF = {"A0": "S1", "A1": "S1", "B1": "S1", "B2": "S1", "B3": "S1", "B4": "S1",
           "A2": "S2", "A3": "S2", "C1": "S3", "C2": "S3", "D1": "D", "D2": "D"}
 PER_SUBTYPE = 60
 GENERATOR_VERSION = "v3.0.0"
@@ -302,6 +305,28 @@ class BuilderV3:
         self.emit("A1", code, query, unit["category"], self.u.key_ids(sub),
                   g_hospital, g_payer,
                   {"plan": g_plan, "code_mention": mention, "setting": row["setting"],
+                   "methodology": row["methodology"], "rate": money(row["rate"]),
+                   "gross": money(row["gross"]), "cash": money(row["cash"]),
+                   "n_rows_total": len(sub)})
+
+    def gen_a0(self, index: int) -> None:
+        """Direct CPT: the code is the only service reference, no lay description."""
+        unit = self.draw("A0")
+        if not unit:
+            return
+        code, row = unit["code"], unit["row"]
+        hospital, payer, plan = row["hospital"], row["payer"], row["plan"]
+        query = pick(
+            f"What's the negotiated rate for CPT {code} at {hospital} with {payer} {plan}?",
+            f"How much does {hospital} charge for CPT {code} under {payer} {plan}?",
+            f"CPT {code} at {hospital}, {payer} {plan}: what price did they agree on?",
+            rng=self.rng,
+        )
+        g_hospital, g_payer, g_plan = gt_from_query(query, hospital, payer, plan)
+        sub = self.u.resolve_rows(code, g_hospital, g_payer, g_plan)
+        self.emit("A0", code, query, unit["category"], self.u.key_ids(sub),
+                  g_hospital, g_payer,
+                  {"plan": g_plan, "code_mention": "code_only", "setting": row["setting"],
                    "methodology": row["methodology"], "rate": money(row["rate"]),
                    "gross": money(row["gross"]), "cash": money(row["cash"]),
                    "n_rows_total": len(sub)})
@@ -681,7 +706,7 @@ class BuilderV3:
 
     # ── run ────────────────────────────────────────────────────────────────
     def run(self) -> None:
-        for subtype in SUBTYPES:
+        for subtype in GEN_ORDER:
             for index in range(PER_SUBTYPE):
                 getattr(self, f"gen_{subtype.lower()}")(index)
 

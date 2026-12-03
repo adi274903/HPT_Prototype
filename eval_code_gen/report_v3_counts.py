@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "eval_code_gen"))
 
 import codes_v3  # noqa: E402
 
-SUBTYPES = ("A1", "A2", "A3", "B1", "B2", "B3", "B4", "C1", "C2", "D1", "D2")
+SUBTYPES = ("A0", "A1", "A2", "A3", "B1", "B2", "B3", "B4", "C1", "C2", "D1", "D2")
 
 
 def load(name):

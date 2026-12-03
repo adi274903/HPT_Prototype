@@ -1,8 +1,9 @@
-v3 cases: 660  (v2 was 600, incl. 86 HCPCS/INSULIN cases)
+v3 cases: 720  (v2 was 600, incl. 86 HCPCS/INSULIN cases)
 codes covered: 119 of 154 curated CPT codes
 
 subtype cases stated described none answer clarify abstain keyed
 ----------------------------------------------------------------
+A0         60      0         0    0     60       0       0    60
 A1         60     30        30    0     60       0       0    60
 A2         60     30        30    0     60       0       0    60
 A3         60     30        30    0     60       0       0    60
@@ -15,10 +16,10 @@ C2         60     30        30    0     60       0       0    60
 D1         60     30        30    0      0       0      60     0
 D2         60      0         0   60      0       0      60     0
 ----------------------------------------------------------------
-total     660    293       292   75    495      45     120
+total     720    293       292  135    555      45     120
 
 row keys
-  scorable: 495   not scorable: 165
+  scorable: 555   not scorable: 165
     no_inputs                  165
   pipeline rows per case: min 1 median 4 max 36
   plan-scoped is a subset of pipeline: True
@@ -33,7 +34,7 @@ skips (recorded by the generator, never patched)
   D2:duplicate_query                      5  same invented service drawn twice
 
 HCPCS exposure of the CPT-only lookup
-  304 cases use a code that also has 44 HCPCS-column entries:
+  340 cases use a code that also has 44 HCPCS-column entries:
     71045: 465 rows sit in the HCPCS column only
     71046: 434 rows sit in the HCPCS column only
     74176: 424 rows sit in the HCPCS column only

@@ -40,6 +40,7 @@ ROW_CAP = 50
 CODE_RX = re.compile(r"\b\d{5}\b")
 BEHAVIOR = {"answer": "answer", "clarify": "clarify", "abstain": "abstain"}
 FAILURE_MODE = {
+    "A0": "code_only",
     "A1": "single_hospital_single_plan",
     "A2": "persona_register",
     "A3": "profile_framing",

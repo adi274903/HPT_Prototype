@@ -76,6 +76,11 @@ def test_code_mention_matches_the_question(cases, meta):
         pivot = m["pivot_code"]
         if mention == "stated":
             assert pivot in query, f"{case['eval_id']}: stated but {pivot} not in query"
+        elif mention == "code_only":
+            # A0: the code is the only service reference, with no lay description
+            assert f"CPT {pivot}" in query, f"{case['eval_id']}: code_only but no CPT {pivot}"
+            assert codes_v3.CPT_LAY[pivot].lower() not in query.lower(), \
+                f"{case['eval_id']}: code_only but describes the service"
         else:
             assert mention == "described"
             accept = set(m["acceptable_cpt"])

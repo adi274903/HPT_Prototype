@@ -659,3 +659,63 @@ NONE_000657_D2,What does Upmc Muncy charge for a left-handed colonoscopy?,,,D2,D
 NONE_000658_D2,Is there a negotiated rate at Upmc Mckeesport for a subdermal rib recalibration?,,,D2,D,service_does_not_exist,medical;hospital;insurer;plan,none,abstain
 NONE_000659_D2,Is there a negotiated rate at Upmc Carlisle for a left-handed colonoscopy?,,,D2,D,service_does_not_exist,medical;hospital;insurer;plan,none,abstain
 NONE_000660_D2,What does Upmc East charge for an abdominal rebase?,,,D2,D,service_does_not_exist,medical;hospital;insurer;plan,none,abstain
+70553_000661_A0,"CPT 70553 at Upmc Bedford, UPMC Health Plan Managed Medicare: what price did they agree on?",70553,70553,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+71045_000662_A0,How much does Upmc Horizon charge for CPT 71045 under United Healthcare Community Plan for Families Unison MedPLUS?,71045,71045,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+77067_000663_A0,What's the negotiated rate for CPT 77067 at Upmc Jameson with PA Health & Wellness PA Medicaid HMO?,77067,77067,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+80048_000664_A0,What's the negotiated rate for CPT 80048 at Upmc Bedford with SelectCare Commercial?,80048,80048,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+71023_000665_A0,"CPT 71023 at Upmc Cole, Multiplan Worker's Compensation: what price did they agree on?",71023,71023,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+29884_000666_A0,What's the negotiated rate for CPT 29884 at Upmc Altoona with UPMC Work Partners Workers Comp?,29884,29884,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+97112_000667_A0,What's the negotiated rate for CPT 97112 at Upmc Horizon with Cigna EBR?,97112,97112,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+29881_000668_A0,How much does Upmc St Margaret charge for CPT 29881 under Highmark Wholecare (prev Gateway) Medicaid?,29881,29881,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27486_000669_A0,What's the negotiated rate for CPT 27486 at Upmc Cole with Highmark BCBS of PA Commercial - Social Mission Indemnity?,27486,27486,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27447_000670_A0,How much does Upmc Washington charge for CPT 27447 under Highmark BCBS of PA Community Blue PPO?,27447,27447,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+74177_000671_A0,How much does Upmc Wellsboro charge for CPT 74177 under Multiplan PPO (Includes PHCS as a Payer)?,74177,74177,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+97164_000672_A0,"CPT 97164 at Upmc Mercy, Aetna Home Depot Employer Group: what price did they agree on?",97164,97164,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+70553_000673_A0,What's the negotiated rate for CPT 70553 at Upmc Childrens with Cigna EBR?,70553,70553,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+97112_000674_A0,How much does Upmc Mercy charge for CPT 97112 under UPMC Work Partners Workers Comp?,97112,97112,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+43239_000675_A0,How much does Upmc East charge for CPT 43239 under Highmark BCBS of PA Commercial - Indemnity?,43239,43239,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+77066_000676_A0,"CPT 77066 at Upmc Kane, Health Coalition Partners PPO: what price did they agree on?",77066,77066,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+45381_000677_A0,How much does Upmc Somerset charge for CPT 45381 under Geisinger Medicaid?,45381,45381,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+45385_000678_A0,"CPT 45385 at Upmc St Margaret, Cigna Commercial: what price did they agree on?",45385,45385,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+70551_000679_A0,What's the negotiated rate for CPT 70551 at Upmc Wellsboro with UPMC Health Plan Commercial?,70551,70551,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+97116_000680_A0,What's the negotiated rate for CPT 97116 at Upmc Presbyterian Shadyside with Highmark BCBS of PA Medicare Advantage?,97116,97116,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27130_000681_A0,What's the negotiated rate for CPT 27130 at Upmc Wellsboro with Wirerope Works Commercial?,27130,27130,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+97163_000682_A0,"CPT 97163 at Upmc Williamsport, Multiplan Worker's Compensation: what price did they agree on?",97163,97163,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+29874_000683_A0,What's the negotiated rate for CPT 29874 at Upmc Cole with AmeriHealth Caritas Community HealthChoices (CHC)?,29874,29874;29850,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+77065_000684_A0,How much does Upmc Horizon charge for CPT 77065 under Cigna Commercial?,77065,77065,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+70553_000685_A0,"CPT 70553 at Upmc St Margaret, Coventry/First Health Commercial: what price did they agree on?",70553,70553,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+74160_000686_A0,How much does Upmc Bedford charge for CPT 74160 under UPMC Health Plan Managed Medicaid?,74160,74160,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27447_000687_A0,How much does Upmc Lititz charge for CPT 27447 under Aetna Medicare?,27447,27447,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+74150_000688_A0,"CPT 74150 at Upmc Muncy, UPMC Health Plan Managed Medicaid: what price did they agree on?",74150,74150,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+74182_000689_A0,"CPT 74182 at Upmc Northwest, Private Health Care Systems PPO: what price did they agree on?",74182,74182,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+71045_000690_A0,What's the negotiated rate for CPT 71045 at Upmc Bedford with United Healthcare All Business?,71045,71045,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27134_000691_A0,"CPT 27134 at Upmc Cole, AmeriHealth Caritas Community HealthChoices (CHC): what price did they agree on?",27134,27134,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27130_000692_A0,What's the negotiated rate for CPT 27130 at Upmc Wellsboro with Multiplan PPO (Includes PHCS as a Payer)?,27130,27130,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+29879_000693_A0,"CPT 29879 at Upmc Hamot, UPMC Work Partners Workers Comp: what price did they agree on?",29879,29879,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+70553_000694_A0,How much does Upmc Wellsboro charge for CPT 70553 under Wirerope Works Commercial?,70553,70553,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27130_000695_A0,"CPT 27130 at Upmc Wellsboro, Cigna Medicare: what price did they agree on?",27130,27130,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+29882_000696_A0,"CPT 29882 at Upmc Williamsport, United Healthcare Medicare: what price did they agree on?",29882,29882,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+29881_000697_A0,"CPT 29881 at Upmc Mckeesport, UPMC Health Plan Commercial: what price did they agree on?",29881,29881,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27447_000698_A0,What's the negotiated rate for CPT 27447 at Upmc Memorial with Keystone Health Plan Commercial?,27447,27447,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+77063_000699_A0,"CPT 77063 at Upmc Williamsport, Aetna PEBTF Custom Network: what price did they agree on?",77063,77063,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+77066_000700_A0,"CPT 77066 at Upmc Chautauqua, MagnaCare Workers Compensation: what price did they agree on?",77066,77066,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+97163_000701_A0,"CPT 97163 at Upmc Horizon, Anthem Blue Cross Blue Shield Traditional: what price did they agree on?",97163,97163,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+80069_000702_A0,How much does Upmc Northwest charge for CPT 80069 under United Healthcare Unison Advantage Special Needs?,80069,80069,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+43255_000703_A0,How much does Upmc East charge for CPT 43255 under United Healthcare Community Plan for Families Unison Kids?,43255,43255,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27130_000704_A0,"CPT 27130 at Upmc Cole, UPMC Health Plan Managed Medicare: what price did they agree on?",27130,27130,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+29881_000705_A0,"CPT 29881 at Upmc Greene, AmeriHealth Caritas Medicaid: what price did they agree on?",29881,29881,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+74170_000706_A0,"CPT 74170 at Upmc Horizon, Humana Commercial: what price did they agree on?",74170,74170,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+29881_000707_A0,How much does Upmc Horizon charge for CPT 29881 under UPMC Health Plan Commercial?,29881,29881,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+97164_000708_A0,How much does Upmc Chautauqua charge for CPT 97164 under MagnaCare Direct Plus?,97164,97164,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+70555_000709_A0,How much does Upmc Presbyterian Shadyside charge for CPT 70555 under InterGroup InterGroup Services Corporation?,70555,70555,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27487_000710_A0,How much does Upmc Cole charge for CPT 27487 under UPMC Health Plan Managed Medicare?,27487,27487,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+43255_000711_A0,What's the negotiated rate for CPT 43255 at Upmc Mercy with Multiplan PPO (inc. Auto and Worker's Compensation)?,43255,43255,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+77053_000712_A0,How much does Upmc Muncy charge for CPT 77053 under Cigna Medicare?,77053,77053,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+74177_000713_A0,"CPT 74177 at Upmc Hamot, United Healthcare Commercial: what price did they agree on?",74177,74177,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+45378_000714_A0,How much does Upmc Presbyterian Shadyside charge for CPT 45378 under Multiplan Worker's Compensation?,45378,45378,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+77067_000715_A0,How much does Upmc Wellsboro charge for CPT 77067 under Multiplan PPO (Includes PHCS as a Payer)?,77067,77067,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+43236_000716_A0,"CPT 43236 at Upmc Hamot, Cigna New Business ASO: what price did they agree on?",43236,43236,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+77065_000717_A0,How much does Upmc Passavant charge for CPT 77065 under Humana Commercial?,77065,77065,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+27447_000718_A0,"CPT 27447 at Upmc Washington, Highmark BCBS of PA Managed Care: what price did they agree on?",27447,27447,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+43235_000719_A0,What's the negotiated rate for CPT 43235 at Upmc Jameson with Humana Commercial?,43235,43235,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
+97116_000720_A0,What's the negotiated rate for CPT 97116 at Upmc Horizon with Coventry/First Health Commercial?,97116,97116,A0,S1,code_only,medical;hospital;insurer;plan,code_only,answer
