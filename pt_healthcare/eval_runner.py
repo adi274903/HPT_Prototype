@@ -615,6 +615,7 @@ class Runner:
     pricer: Pricer
     top_k: int = 10
     retrieve_family: str = "both"
+    known_codes: Optional[Set[str]] = None   # catalog codes; a stated code outside it goes to the model
 
     def run_case(self, case: Mapping[str, Any], target: Mapping[str, Any]) -> Dict[str, Any]:
         """One case, one generation at a time."""
@@ -721,16 +722,27 @@ class Runner:
         decision_context = {"medical": categorized["medical"], "hospital": categorized["hospital"],
                             "insurer": categorized["insurer"], "medication": categorized["medication"],
                             "cpt_candidates": candidate_cpt, "hcpcs_candidates": candidate_hcpcs}
-        decision_prompt = build_decision_prompt(decision_context, query)
-        decision = yield (
-            decision_prompt, config.max_new_tokens("decide", decision_prompt))
-        record["latency_ms"]["decide"] = decision.latency_ms
-        if decision.error:
-            record["errors"].append("decide: " + decision.error)
-        decided = safe_parse(decision.text)
-        if not decided:
-            record["parse_failures"].append("decide")
         retrieved = {item["code"].upper() for item in candidate_cpt + candidate_hcpcs}
+        # Stated-code fast path: a code the user typed that exists in the catalog is the
+        # decision, and the model is not asked. In the A0 run (code only, 60 questions)
+        # the retriever found 0 of the stated codes and the model, facing junk candidates,
+        # returned "none", 01999 or nothing for 8. A code missing from the catalog (a typo,
+        # a retired code) falls through to the model.
+        stated = sorted(code for code in stated_codes(query)
+                        if self.known_codes is None or code in self.known_codes)
+        record["route"] = "stated_code" if stated else "model"
+        if stated:
+            decided: Dict[str, Any] = {"cpt_list": stated, "hcpcs_list": []}
+        else:
+            decision_prompt = build_decision_prompt(decision_context, query)
+            decision = yield (
+                decision_prompt, config.max_new_tokens("decide", decision_prompt))
+            record["latency_ms"]["decide"] = decision.latency_ms
+            if decision.error:
+                record["errors"].append("decide: " + decision.error)
+            decided = safe_parse(decision.text)
+            if not decided:
+                record["parse_failures"].append("decide")
         # The model may override the retriever. This step used to keep only retrieved codes;
         # in the 12:07 v3 run that dropped 83 codes, 53 of them the correct one (95% of the
         # dropped codes on answer cases were right). Only text that is not shaped like a
@@ -739,7 +751,8 @@ class Runner:
             # The model sometimes echoes the whole candidate entry instead of its code.
             if isinstance(value, Mapping):
                 value = next((value[key] for key in value if str(key).lower() == "code"), "")
-            return str(value).strip().upper()
+            # ... or writes "CPT 29881" for 29881 (2 of the 8 A0 misses).
+            return re.sub(r"^(?:CPT|HCPCS)\s*(?:CODE)?\s*#?:?\s*", "", str(value).strip().upper())
 
         requested = [code for code in (_as_code(value) for value in
                                        [*(decided.get("cpt_list") or []), *(decided.get("hcpcs_list") or [])])
@@ -820,8 +833,15 @@ class Runner:
             record["ner_counts"][field_name] = [len(predicted_set), len(truth_set),
                                                 len(predicted_set & truth_set)]
         record["raw"] = {"intent": intent_completion.text, "extract": extraction.text,
-                         "decide": decision.text, "answer": answer.text}
+                         "decide": None if stated else decision.text, "answer": answer.text}
         return record
+
+
+def _by_route(records: Sequence[Mapping[str, Any]]) -> Dict[str, List[Mapping[str, Any]]]:
+    groups: Dict[str, List[Mapping[str, Any]]] = {}
+    for record in records:
+        groups.setdefault(record.get("route") or "model", []).append(record)
+    return groups
 
 
 def collapse(rows: Sequence[Mapping[str, Any]]) -> Set[str]:
@@ -937,6 +957,11 @@ def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> 
             "codes_override": sum(len(record.get("codes_override") or []) for record in records),
             "codes_from_question": sum(len(record.get("codes_from_question") or [])
                                        for record in records),
+            # per route, so the fast path cannot hide a change in the model's own code choice
+            "by_route": {route: {"n": len(group),
+                                 "pivot_hit_rate": ratio(sum(1 for r in group if r["codes"]["pivot_hit"]),
+                                                         len(group))}
+                         for route, group in _by_route(records).items()},
             "dice_ceiling": ceiling_dice(records),
             "pivot_hit_rate": ratio(sum(1 for record in records if record["codes"]["pivot_hit"]), len(records)),
             "pivot_retrieved_rate": ratio(sum(1 for record in records
@@ -1001,8 +1026,11 @@ def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> 
             "parse_failures_by_step": {
                 step: sum(1 for record in records if step in record["parse_failures"])
                 for step in ("intent", "extract", "decide", "answer")},
-            "latency_ms": {step: {"mean": mean(record["latency_ms"][step] for record in records),
-                                  "p95": percentile([record["latency_ms"][step] for record in records], 0.95)}
+            # a stated-code case never calls decide, so a step's latency covers the cases that ran it
+            "latency_ms": {step: {"mean": mean(record["latency_ms"][step] for record in records
+                                               if step in record["latency_ms"]),
+                                  "p95": percentile([record["latency_ms"][step] for record in records
+                                                     if step in record["latency_ms"]], 0.95)}
                            for step in ("intent", "extract", "decide", "answer")},
             "tokens": {"prompt": meta.get("prompt_tokens"), "completion": meta.get("completion_tokens")},
         },
@@ -1044,6 +1072,8 @@ def format_report(report: Mapping[str, Any]) -> str:
     lines.append(f"  codes rejected (not code-shaped)   : {report['codes']['hallucinated_codes']}")
     lines.append(f"  codes kept that the retriever missed: {report['codes'].get('codes_override', 0)}"
                  f"  (stated in the question: {report['codes'].get('codes_from_question', 0)})")
+    for route, block in (report['codes'].get('by_route') or {}).items():
+        lines.append(f"  route {route:12}: {block['n']:4} cases, pivot code chosen {pct(block['pivot_hit_rate'])}")
     lines.append(f"  Dice ceiling for top-k vs category key: {num(report['codes']['dice_ceiling'])}")
     lines.append(f"  pivot code selected / retrieved  : {pct(report['codes']['pivot_hit_rate'])} / "
                  f"{pct(report['codes']['pivot_retrieved_rate'])}")
@@ -1462,8 +1492,14 @@ def evaluate(
                                   gpu_memory_utilization=gpu_memory_utilization,
                                   dtype=dtype)
 
+        try:
+            known_codes: Optional[Set[str]] = {
+                str(code).upper() for texts in resolve_catalog(catalog_dir, qdrant_path).values()
+                for code in texts}
+        except Exception:  # noqa: BLE001 - no catalog: every stated code takes the fast path
+            known_codes = None
         runner = Runner(client=cast("ChatClient", client), retriever=retriever_object, pricer=pricer,
-                        top_k=top_k, retrieve_family=retrieve)
+                        top_k=top_k, retrieve_family=retrieve, known_codes=known_codes)
 
         out_path = Path(out)
         previous = [] if fresh else (load_jsonl(out_path) if out_path.exists() else [])

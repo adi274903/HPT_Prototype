@@ -511,7 +511,10 @@ def test_batched_run_matches_sequential_and_sends_one_call_per_round(tmp_path):
     _, one_by_one = run(1)
 
     assert batched == one_by_one
-    assert batched_client.batches == [5, 5, 5, 5], "four rounds, every case in each"
+    # a stated-code case skips decide, so it answers in round 3 and the 4th round is smaller
+    n_model = sum(1 for record in batched if record["route"] == "model")
+    assert batched_client.batches == [5, 5, 5] + ([n_model] if n_model else []), \
+        "one call per round, every unfinished case in each"
 
 
 def test_the_decision_prompt_sees_candidate_text_and_accepts_echoed_entries(tmp_path):
@@ -575,6 +578,65 @@ def test_the_model_may_override_the_retriever(tmp_path):
     assert "99199" in record["codes_pred"], "a code-shaped pick survives without retrieval"
     assert "99199" in record["codes_override"]
     assert record["hallucinated_codes"] == ["COLONOSCOPY, FLEXIBLE"], "free text is still rejected"
+
+
+def test_a_stated_code_skips_the_model_decision(tmp_path):
+    # A0 run: the retriever found 0 of 60 stated codes and the model, facing junk
+    # candidates, answered "none" or 01999 for 8. A typed code in the catalog is used.
+    from pt_healthcare.eval_runner import evaluate
+
+    seen = []
+
+    class Watch(StubClient):
+        def complete(self, prompt, max_tokens=None):
+            seen.append(prompt)
+            return super().complete(prompt, max_tokens)
+
+    dataset = _one_case(tmp_path)
+    case = json.loads((dataset / "pt_eval_v2.jsonl").read_text())
+    case["eval_query"] = "What's the negotiated rate for CPT 77065 at UPMC Presbyterian with UPMC Health Plan?"
+    (dataset / "pt_eval_v2.jsonl").write_text(json.dumps(case) + "\n")
+    out = tmp_path / "run.jsonl"
+    client = Watch("")
+    evaluate(dataset, db=_tiny_db(tmp_path / "tiny.duckdb"), client=client, out=out,
+             report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert record["route"] == "stated_code"
+    assert record["codes_pred"] == ["77065"]
+    assert client.calls == 3, "intent, extract, answer: no decide call"
+    assert not any("Select billing-code candidates" in p for p in seen)
+
+
+def test_a_stated_code_outside_the_catalog_goes_to_the_model(tmp_path):
+    from pt_healthcare.eval_runner import evaluate
+
+    dataset = _one_case(tmp_path)
+    case = json.loads((dataset / "pt_eval_v2.jsonl").read_text())
+    case["eval_query"] = "Price of CPT 99999 at UPMC Presbyterian?"
+    (dataset / "pt_eval_v2.jsonl").write_text(json.dumps(case) + "\n")
+    out = tmp_path / "run.jsonl"
+    client = StubClient("")
+    evaluate(dataset, db=_tiny_db(tmp_path / "tiny.duckdb"), client=client, out=out,
+             report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert record["route"] == "model"
+    assert client.calls == 4
+
+
+def test_a_code_written_with_its_cpt_prefix_is_kept(tmp_path):
+    from pt_healthcare.eval_runner import evaluate
+
+    class Prefixed(StubClient):
+        def complete(self, prompt, max_tokens=None):
+            self.reply = '{"cpt_list": ["CPT 77065"], "hcpcs_list": []}'
+            return super().complete(prompt, max_tokens)
+
+    out = tmp_path / "run.jsonl"
+    evaluate(_one_case(tmp_path), db=_tiny_db(tmp_path / "tiny.duckdb"), client=Prefixed(), out=out,
+             report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert "77065" in record["codes_pred"]
+    assert record["hallucinated_codes"] == []
 
 
 def test_the_decision_prompt_lets_the_model_go_past_the_candidates():

@@ -111,14 +111,16 @@ def parse_json_output(raw_output: Any) -> Dict[str, Any]:
     # ------------------------------------------------------------
     # First choice: extract content inside ```json ... ``` fences.
     # ------------------------------------------------------------
-    fenced_match = re.search(
+    # The LAST block: MedGemma often copies the empty schema into its reasoning
+    # before writing the real answer, and the first block is then that template.
+    fenced_blocks = re.findall(
         r"```(?:json)?\s*(\{.*?\})\s*```",
         text,
         flags=re.IGNORECASE | re.DOTALL,
     )
 
-    if fenced_match:
-        json_text = fenced_match.group(1).strip()
+    if fenced_blocks:
+        json_text = fenced_blocks[-1].strip()
 
         try:
             return json.loads(json_text)

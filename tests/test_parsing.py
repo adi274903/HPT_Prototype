@@ -127,3 +127,11 @@ def test_strip_thought_is_the_answer_half_of_split_reasoning():
     raw = "<unused94>thought: weigh it up<unused95>It depends on your plan."
     assert strip_thought(raw) == "It depends on your plan."
     assert strip_thought(raw) == split_reasoning(raw)[1]
+
+
+def test_parse_takes_the_last_fenced_block():
+    """MedGemma copies the empty schema into its reasoning, then answers; the answer
+    is the last block (A0 run: 29881 was lost to the echoed template)."""
+    raw = ('<unused94>thought The required JSON format is:\n```json\n{"cpt_list": []}\n```\n'
+           'CPT 29881 fits.<unused95>```json\n{"cpt_list": ["29881"]}\n```')
+    assert parse_json_output(raw) == {"cpt_list": ["29881"]}
