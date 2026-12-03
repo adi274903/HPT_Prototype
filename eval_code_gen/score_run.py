@@ -101,15 +101,32 @@ def contains_match(pred: Sequence[str], gold: Sequence[str]) -> bool:
 
 # ── dataset side ───────────────────────────────────────────────────────────
 def load_dataset(ids: Sequence[str]) -> Tuple[str, Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
-    v3 = (len(ids) > 620 and Path(DATA / "pt_eval_v3.jsonl").exists()
-          and all(i.endswith(SUFFIXES) for i in ids))
-    name = "v3" if v3 else "v2"
+    """Identify which eval set the run came from by id coverage, not by row count.
+
+    v4 (480) and v3 (720) share the same id suffixes and the same target schema, so the old
+    "more than 620 ids" test silently read a v4 run as v2. Pick the newest set whose ids
+    contain every id in the run; nothing contains them -> say so instead of guessing.
+    """
     keep = set(ids)
-    cases = {c["eval_id"]: c for c in (json.loads(l) for l in open(DATA / f"pt_eval_{name}.jsonl"))
-             if c["eval_id"] in keep}
-    targets = {t["eval_id"]: t for t in (json.loads(l) for l in open(DATA / f"pt_eval_{name}_targets.jsonl"))
-               if t["eval_id"] in keep}
-    return name, cases, targets
+    tried = {}
+    for name in ("v4", "v3", "v2"):
+        path = Path(DATA / f"pt_eval_{name}.jsonl")
+        if not path.exists():
+            continue
+        rows = [json.loads(l) for l in open(path)][:]
+        have = {r["eval_id"] for r in rows}
+        if keep and keep <= have:
+            cases = {c["eval_id"]: c for c in rows if c["eval_id"] in keep}
+            targets = {t["eval_id"]: t for t in (json.loads(l) for l in open(DATA / f"pt_eval_{name}_targets.jsonl"))
+                       if t["eval_id"] in keep}
+            return name, cases, targets
+        tried[name] = len(keep - have)
+
+    raise SystemExit(
+        "cannot tell which eval set this run used: "
+        + (", ".join(f"{n}: {k} ids unknown" for n, k in tried.items()) or "no dataset files found")
+        + f" (run has {len(keep)} ids)"
+    )
 
 
 # ── MRF lookups (content level) ────────────────────────────────────────────

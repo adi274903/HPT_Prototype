@@ -1,0 +1,20 @@
+pt_eval_v4 — filtered from pt_eval_v3
+
+pt_eval_v4.jsonl              480 records
+pt_eval_v4_meta.jsonl         480 records
+pt_eval_v4_targets.jsonl      480 records
+eval_combined_v4.csv          480 records
+
+cases 480   dropped (A3, B2, C1, C2) 240
+
+  A0   60  answer
+  A1   60  answer
+  A2   60  answer
+  B1   60  answer, clarify
+  B3   60  answer
+  B4   60  answer
+  D1   60  abstain
+  D2   60  abstain
+
+behaviour:  abstain 120  answer 315  clarify 45
+row ids:    315 cases carry them, 656 ids total (nothing on the 165 clarify/abstain cases)

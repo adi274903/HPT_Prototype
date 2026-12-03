@@ -1,9 +1,10 @@
 # `eval_dataset` — price-transparency evaluation set (v2)
 
-> **v3 supersedes this set for scoring.** v3 (660 CPT-only questions, one code per
-> question, an expected value for all seven pipeline steps) is documented in
-> [`README_v3.md`](README_v3.md); its files carry a `v3` suffix. Everything below still
-> describes the v2 files, which are unchanged.
+> **v4 is the set to score against.** v4 (480 questions: v3 minus subtypes `A3`, `B2`, `C1`,
+> `C2`) is a filtered copy of v3 documented in [`README_v4.md`](README_v4.md); its files carry
+> a `v4` suffix and its records are byte-identical to their v3 counterparts. v3 (720 CPT-only
+> questions, one code per question, an expected value for all seven pipeline steps) is in
+> [`README_v3.md`](README_v3.md). Everything below still describes the v2 files, unchanged.
 
 600 question/answer pairs asked against the published UPMC machine-readable file (MRF).
 Built so that every value in an answer key is a **lookup**, never a model's guess: the
