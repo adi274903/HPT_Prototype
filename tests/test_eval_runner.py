@@ -562,6 +562,34 @@ def test_stated_codes_reads_only_codes_the_user_named():
     assert stated_codes("I'm 72, zip 15213, knee scope surgery") == set()
 
 
+def test_stated_codes_reads_hcpcs_with_or_without_a_keyword():
+    from pt_healthcare.eval_runner import is_hcpcs, stated_codes
+
+    assert stated_codes("HCPCS G0121 at Upmc Mercy?") == {"G0121"}
+    assert stated_codes("price for code J1815 at Upmc Cole") == {"J1815"}
+    assert stated_codes("J1815 insulin injection at Upmc Cole") == {"J1815"}
+    assert stated_codes("Is G0121 covered by Aetna?") == {"G0121"}
+    assert stated_codes("Upmc Presbyterian with UPMC Health Plan") == set()
+    assert is_hcpcs("J1815") and not is_hcpcs("0791T") and not is_hcpcs("29881")
+
+
+def test_a_stated_hcpcs_code_takes_the_fast_path(tmp_path):
+    from pt_healthcare.eval_runner import evaluate
+
+    dataset = _one_case(tmp_path)
+    case = json.loads((dataset / "pt_eval_v2.jsonl").read_text())
+    case["eval_query"] = "What does UPMC Presbyterian charge for J1815 with UPMC Health Plan?"
+    (dataset / "pt_eval_v2.jsonl").write_text(json.dumps(case) + "\n")
+    out = tmp_path / "run.jsonl"
+    client = StubClient("")
+    evaluate(dataset, db=_tiny_db(tmp_path / "tiny.duckdb"), client=client, out=out,
+             report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert record["route"] == "stated_code"
+    assert record["codes_pred"] == ["J1815"]
+    assert client.calls == 3
+
+
 def test_the_model_may_override_the_retriever(tmp_path):
     # 12:07 v3 run: 53 correct codes were dropped for not being retrieved.
     from pt_healthcare.eval_runner import evaluate

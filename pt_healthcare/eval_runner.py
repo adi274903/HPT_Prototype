@@ -102,9 +102,13 @@ def safe_parse(text: str) -> Dict[str, Any]:
         return {}
 INTENT_LABELS = ("price", "lookup", "explain")
 AMOUNT_RX = re.compile(r"\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)")
-# "CPT 27134", "HCPCS G0121", "CPT code 0791T": a code the user typed, not one to guess.
-STATED_CODE_RX = re.compile(r"\b(?:CPT|HCPCS)(?:\s+code)?\s*#?:?\s*([0-9]{4}[0-9A-Z]|[A-Z][0-9]{4})\b",
-                            re.IGNORECASE)
+# "CPT 27134", "HCPCS G0121", "CPT code 0791T", "code J1815": a code the user typed, not
+# one to guess. A bare five-digit number needs the keyword (it could be a zip code)...
+STATED_CODE_RX = re.compile(
+    r"\b(?:(?:CPT|HCPCS)(?:\s+code)?|code)\s*#?:?\s*([0-9]{4}[0-9A-Z]|[A-Z][0-9]{4})\b",
+    re.IGNORECASE)
+# ...a HCPCS Level II code does not: letter A-V plus four digits ("J1815 insulin").
+BARE_HCPCS_RX = re.compile(r"\b([A-V][0-9]{4})\b")
 CODE_RX = re.compile(r"[0-9]{4}[0-9A-Z]|[A-Z][0-9]{4}")  # CPT (incl. Cat II/III) or HCPCS
 TOLERANCE = 0.005  # half a cent: "equal to the cent", not "close enough"
 ROW_STRATA = (("1", lambda n: n == 1), ("2-4", lambda n: 2 <= n <= 4),
@@ -181,7 +185,13 @@ def parse_intent(text: str) -> str:
 
 
 def stated_codes(text: str) -> Set[str]:
-    return {code.upper() for code in STATED_CODE_RX.findall(text or "")}
+    text = text or ""
+    return {code.upper() for code in STATED_CODE_RX.findall(text)} | set(BARE_HCPCS_RX.findall(text))
+
+
+def is_hcpcs(code: str) -> bool:
+    """Letter first is HCPCS Level II; CPT Category II/III codes end in a letter instead."""
+    return code[:1].isalpha()
 
 
 def amounts(text: str) -> List[float]:
@@ -732,7 +742,8 @@ class Runner:
                         if self.known_codes is None or code in self.known_codes)
         record["route"] = "stated_code" if stated else "model"
         if stated:
-            decided: Dict[str, Any] = {"cpt_list": stated, "hcpcs_list": []}
+            decided: Dict[str, Any] = {"cpt_list": [c for c in stated if not is_hcpcs(c)],
+                                       "hcpcs_list": [c for c in stated if is_hcpcs(c)]}
         else:
             decision_prompt = build_decision_prompt(decision_context, query)
             decision = yield (
