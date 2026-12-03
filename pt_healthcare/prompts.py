@@ -133,7 +133,9 @@ Query: {user_query}
 Return ONLY one complete JSON object. No thought, explanation, Markdown, or text outside JSON.
 
 Rules:
-- Choose codes only from the supplied candidates.
+- If a suitable code is among the supplied candidates, choose it from the candidates.
+- Only if no suitable code is among the candidates, return the correct code yourself.
+- A code the query states is the suitable code.
 - Select at most 5 unique CPT codes.
 - Select at most 5 unique HCPCS codes.
 - Do not repeat codes.

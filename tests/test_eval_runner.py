@@ -551,6 +551,41 @@ def test_the_answer_prompt_sees_the_rows_pricer_returns(tmp_path):
     assert "133" in prompt and "150" in prompt, "negotiated and cash reach the model"
 
 
+def test_stated_codes_reads_only_codes_the_user_named():
+    from pt_healthcare.eval_runner import stated_codes
+
+    assert stated_codes("I need CPT 27134 (a hip revision) at Upmc Cole") == {"27134"}
+    assert stated_codes("HCPCS code G0121 and cpt 0791T") == {"G0121", "0791T"}
+    assert stated_codes("I'm 72, zip 15213, knee scope surgery") == set()
+
+
+def test_the_model_may_override_the_retriever(tmp_path):
+    # 12:07 v3 run: 53 correct codes were dropped for not being retrieved.
+    from pt_healthcare.eval_runner import evaluate
+
+    class Picks(StubClient):
+        def complete(self, prompt, max_tokens=None):
+            self.reply = '{"cpt_list": ["99199", "COLONOSCOPY, FLEXIBLE"], "hcpcs_list": []}'
+            return super().complete(prompt, max_tokens)
+
+    out = tmp_path / "run.jsonl"
+    evaluate(_one_case(tmp_path), db=_tiny_db(tmp_path / "tiny.duckdb"), client=Picks(), out=out,
+             report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert "99199" in record["codes_pred"], "a code-shaped pick survives without retrieval"
+    assert "99199" in record["codes_override"]
+    assert record["hallucinated_codes"] == ["COLONOSCOPY, FLEXIBLE"], "free text is still rejected"
+
+
+def test_the_decision_prompt_lets_the_model_go_past_the_candidates():
+    from pt_healthcare.prompts import build_decision_prompt
+
+    prompt = build_decision_prompt({"medical": ["x"], "cpt_candidates": [], "hcpcs_candidates": []}, "q")
+    assert "only from the supplied candidates" not in prompt
+    assert "suitable code is among the supplied candidates" in prompt
+    assert "no suitable code is among the candidates" in prompt
+
+
 def test_the_run_record_keeps_the_whole_answer(tmp_path):
     out = tmp_path / "run.jsonl"
     from pt_healthcare.eval_runner import evaluate

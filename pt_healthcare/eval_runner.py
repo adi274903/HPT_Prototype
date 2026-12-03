@@ -102,6 +102,10 @@ def safe_parse(text: str) -> Dict[str, Any]:
         return {}
 INTENT_LABELS = ("price", "lookup", "explain")
 AMOUNT_RX = re.compile(r"\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)")
+# "CPT 27134", "HCPCS G0121", "CPT code 0791T": a code the user typed, not one to guess.
+STATED_CODE_RX = re.compile(r"\b(?:CPT|HCPCS)(?:\s+code)?\s*#?:?\s*([0-9]{4}[0-9A-Z]|[A-Z][0-9]{4})\b",
+                            re.IGNORECASE)
+CODE_RX = re.compile(r"[0-9]{4}[0-9A-Z]|[A-Z][0-9]{4}")  # CPT (incl. Cat II/III) or HCPCS
 TOLERANCE = 0.005  # half a cent: "equal to the cent", not "close enough"
 ROW_STRATA = (("1", lambda n: n == 1), ("2-4", lambda n: 2 <= n <= 4),
               ("5-8", lambda n: 5 <= n <= 8), ("9+", lambda n: n >= 9))
@@ -174,6 +178,10 @@ def parse_intent(text: str) -> str:
         if token in INTENT_LABELS:
             return token
     return ""
+
+
+def stated_codes(text: str) -> Set[str]:
+    return {code.upper() for code in STATED_CODE_RX.findall(text or "")}
 
 
 def amounts(text: str) -> List[float]:
@@ -722,7 +730,11 @@ class Runner:
         decided = safe_parse(decision.text)
         if not decided:
             record["parse_failures"].append("decide")
-        allowed = {item["code"].upper() for item in candidate_cpt + candidate_hcpcs}
+        retrieved = {item["code"].upper() for item in candidate_cpt + candidate_hcpcs}
+        # The model may override the retriever. This step used to keep only retrieved codes;
+        # in the 12:07 v3 run that dropped 83 codes, 53 of them the correct one (95% of the
+        # dropped codes on answer cases were right). Only text that is not shaped like a
+        # code is rejected now; a code that does not exist simply prices no rows.
         def _as_code(value: Any) -> str:
             # The model sometimes echoes the whole candidate entry instead of its code.
             if isinstance(value, Mapping):
@@ -732,8 +744,10 @@ class Runner:
         requested = [code for code in (_as_code(value) for value in
                                        [*(decided.get("cpt_list") or []), *(decided.get("hcpcs_list") or [])])
                      if code]
-        predicted_codes = sorted({code for code in requested if code in allowed})
-        record["hallucinated_codes"] = sorted({code for code in requested if code not in allowed})
+        predicted_codes = sorted({code for code in requested if CODE_RX.fullmatch(code)})
+        record["hallucinated_codes"] = sorted({code for code in requested if not CODE_RX.fullmatch(code)})
+        record["codes_override"] = sorted(set(predicted_codes) - retrieved)
+        record["codes_from_question"] = sorted(set(record["codes_override"]) & stated_codes(query))
         record["codes_pred"] = predicted_codes
 
         # 5. price lookup -----------------------------------------------------
@@ -920,6 +934,9 @@ def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> 
             "returned_unpriced_rate": ratio(sum(1 for record in records
                                                 if record["codes"]["returned_unpriced"]), len(records)),
             "hallucinated_codes": sum(len(record["hallucinated_codes"]) for record in records),
+            "codes_override": sum(len(record.get("codes_override") or []) for record in records),
+            "codes_from_question": sum(len(record.get("codes_from_question") or [])
+                                       for record in records),
             "dice_ceiling": ceiling_dice(records),
             "pivot_hit_rate": ratio(sum(1 for record in records if record["codes"]["pivot_hit"]), len(records)),
             "pivot_retrieved_rate": ratio(sum(1 for record in records
@@ -1024,7 +1041,9 @@ def format_report(report: Mapping[str, Any]) -> str:
     lines.append(f"  Dice    vs ground_truth_codes    : {num(report['codes']['dice_all'])}")
     lines.append(f"  Jaccard vs ground_truth_codes    : {num(report['codes']['jaccard_all'])}")
     lines.append(f"  returned a code with no priced row: {pct(report['codes']['returned_unpriced_rate'])}")
-    lines.append(f"  codes rejected as not retrieved    : {report['codes']['hallucinated_codes']}")
+    lines.append(f"  codes rejected (not code-shaped)   : {report['codes']['hallucinated_codes']}")
+    lines.append(f"  codes kept that the retriever missed: {report['codes'].get('codes_override', 0)}"
+                 f"  (stated in the question: {report['codes'].get('codes_from_question', 0)})")
     lines.append(f"  Dice ceiling for top-k vs category key: {num(report['codes']['dice_ceiling'])}")
     lines.append(f"  pivot code selected / retrieved  : {pct(report['codes']['pivot_hit_rate'])} / "
                  f"{pct(report['codes']['pivot_retrieved_rate'])}")
