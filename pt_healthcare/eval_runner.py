@@ -506,6 +506,21 @@ class EmbeddingRetriever:
         return out
 
 
+# The answer prompt reads rows by their MRF column names, because the UI hands it the
+# raw file. Pricer's SQL renames them, so without this the prompt finds no priced rows
+# and tells the model "No priced rows matched" on every case.
+ANSWER_ROW_COLUMNS = {
+    "row_id": "row_id", "cpt": "CPT", "hcpcs": "HCPCS", "hospital": "hospital_name",
+    "payer": "payer_name", "plan": "plan_name", "rate": "standard_charge|negotiated_dollar",
+    "cash": "standard_charge|discounted_cash",
+}
+
+
+def answer_rows(rows: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    return [{ANSWER_ROW_COLUMNS[key]: value for key, value in row.items()
+             if key in ANSWER_ROW_COLUMNS} for row in rows]
+
+
 class Pricer:
     """The price lookup, over duckdb, mirroring ``pricing.sql_answer``.
 
@@ -731,8 +746,9 @@ class Runner:
         record["cash_pred"] = sorted({float(row["cash"]) for row in rows if row["cash"] is not None})
 
         # 6. answer -----------------------------------------------------------
-        answer_input = {"rows": rows[:10], "filters_used": {"codes": predicted_codes,
-                                                           "hospitals": hospitals, "insurers": insurers}}
+        answer_input = {"price_summary": answer_rows(rows[:10]),
+                        "filters_used": {"codes": predicted_codes,
+                                         "hospitals": hospitals, "insurers": insurers}}
         answer_prompt = build_answer_prompt(query, {"cpt_list": predicted_codes}, answer_input)
         answer = yield (
             answer_prompt, config.max_new_tokens("answer", answer_prompt))
@@ -790,7 +806,7 @@ class Runner:
             record["ner_counts"][field_name] = [len(predicted_set), len(truth_set),
                                                 len(predicted_set & truth_set)]
         record["raw"] = {"intent": intent_completion.text, "extract": extraction.text,
-                         "decide": decision.text}
+                         "decide": decision.text, "answer": answer.text}
         return record
 
 

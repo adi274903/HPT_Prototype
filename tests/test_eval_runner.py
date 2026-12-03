@@ -534,3 +534,30 @@ def test_the_decision_prompt_sees_candidate_text_and_accepts_echoed_entries(tmp_
              report_path=None, progress=None)
     record = json.loads(out.read_text().splitlines()[0])
     assert record["hallucinated_codes"] == [] or "{" not in str(record["hallucinated_codes"])
+
+
+def test_the_answer_prompt_sees_the_rows_pricer_returns(tmp_path):
+    # The 2026-12-03 v3 run told the model "No priced rows matched" on all 660 cases:
+    # the prompt reads MRF column names and Pricer's SQL renames them.
+    from pt_healthcare.eval_runner import Pricer, answer_rows
+    from pt_healthcare.prompts import build_answer_prompt
+
+    pricer = Pricer(str(_tiny_db(tmp_path / "tiny.duckdb")))
+    rows = pricer.rows(["77065"], ["upmc presbyterian"], ["upmc health plan"])
+    assert rows, "the tiny DB prices 77065"
+    prompt = build_answer_prompt("q", {"cpt_list": ["77065"]},
+                                 {"price_summary": answer_rows(rows)})
+    assert "No priced rows matched" not in prompt
+    assert "133" in prompt and "150" in prompt, "negotiated and cash reach the model"
+
+
+def test_the_run_record_keeps_the_whole_answer(tmp_path):
+    out = tmp_path / "run.jsonl"
+    from pt_healthcare.eval_runner import evaluate
+
+    evaluate(_one_case(tmp_path), db=_tiny_db(tmp_path / "tiny.duckdb"),
+             client=StubClient("<unused94>thought scratch<unused95>Final words."), out=out,
+             report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert "thought scratch" in record["raw"]["answer"]
+    assert "thought scratch" not in record["answer"]
