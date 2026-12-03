@@ -51,6 +51,9 @@ def build_categorizer_prompt(user_query: str) -> str:
 
     Rules:
     - Copy the query's own wording for each entity.
+    - For medical, copy the whole phrase, not just the service name: keep what is
+      done (biopsy, remove a growth, stop bleeding), the body part, contrast, views,
+      sides and any stated code.
     - Use an empty list when a category has nothing in it.
     - Never emit a bare category word: "hospital", "clinic", "doctor", "provider",
       "insurance" or "my plan" are not entities. A query asking which hospital to
@@ -61,8 +64,8 @@ def build_categorizer_prompt(user_query: str) -> str:
 
     Examples:
 
-    Query: Does Blue Cross cover an MRI at Houston Methodist?
-    Output: {{"medical": ["MRI"], "hospital": ["Houston Methodist"], "insurer": ["Blue Cross"], "medication": []}}
+    Query: Does Blue Cross cover CPT 93306 (a heart ultrasound with Doppler) at Houston Methodist?
+    Output: {{"medical": ["CPT 93306", "heart ultrasound with Doppler"], "hospital": ["Houston Methodist"], "insurer": ["Blue Cross"], "medication": []}}
 
     Query: Cost of colonoscopy at UPMC Presby?
     Output: {{"medical": ["colonoscopy"], "hospital": ["UPMC Presby"], "insurer": [], "medication": []}}

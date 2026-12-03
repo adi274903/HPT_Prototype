@@ -137,8 +137,8 @@ def test_categorizer_prompt_shows_a_fully_populated_price_query():
     prompt = build_categorizer_prompt("q")
 
     assert (
-        '"medical": ["MRI"], "hospital": ["Houston Methodist"], '
-        '"insurer": ["Blue Cross"]' in prompt
+        '"medical": ["CPT 93306", "heart ultrasound with Doppler"], '
+        '"hospital": ["Houston Methodist"], "insurer": ["Blue Cross"]' in prompt
     )
 
 
@@ -179,6 +179,17 @@ def test_decision_prompt_compacts_and_serializes_candidates():
     # The duplicate was removed by compact_candidates.
     assert prompt.count('"code": "77065"') == 1
     assert '"use_codes": "cpt"' in prompt
+
+
+def test_categorizer_prompt_keeps_the_whole_procedure_phrase():
+    """v3 run 2026-12-03: 57 of 68 colonoscopy questions were extracted as the bare
+    word "colonoscopy", dropping "to stop bleeding" / "with a balloon", and every one
+    retrieved the same five codes. Phrases of 1-2 words retrieved the right code 20%
+    of the time, full phrases 78%. Every example used to show a bare head noun."""
+    prompt = build_categorizer_prompt("q")
+
+    assert "copy the whole phrase, not just the service name" in prompt
+    assert '"medical": ["CPT 93306", "heart ultrasound with Doppler"]' in prompt
 
 
 def test_categorizer_prompt_covers_the_terse_cost_phrasing():
