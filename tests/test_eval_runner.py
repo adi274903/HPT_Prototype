@@ -806,3 +806,19 @@ def test_search_mode_skips_the_proposal(tmp_path):
 
     assert client.calls == 4, "intent, extract, decide, answer"
     assert "proposal" not in json.loads(out.read_text().splitlines()[0])
+
+
+def test_medgemma_2_gets_its_token_budgets_unless_the_env_pins_them(monkeypatch):
+    from pt_healthcare import config
+    from pt_healthcare.eval_runner import apply_model_budgets
+
+    monkeypatch.delenv("PT_MAX_NEW_TOKENS_PROPOSE", raising=False)
+    monkeypatch.setenv("PT_MAX_NEW_TOKENS_DECIDE", "3000")
+
+    applied = apply_model_budgets("google/medgemma-2-E4B-it")
+
+    assert applied == {"PT_MAX_NEW_TOKENS_PROPOSE": "2048"}
+    assert config.max_new_tokens("propose", "x") == 2048
+    assert config.max_new_tokens("decide", "x") == 3000, "an env value wins"
+    monkeypatch.delenv("PT_MAX_NEW_TOKENS_PROPOSE", raising=False)
+    assert apply_model_budgets("google/gemma-4-E4B-it") == {}

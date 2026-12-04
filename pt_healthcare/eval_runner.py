@@ -1551,6 +1551,30 @@ def build_client(backend: str, *, model: str, base_url: str, device: Optional[st
     raise ValueError(f"unknown backend={backend!r}: use vllm, llamacpp, remote or hf")
 
 
+#: Token budgets a model needs beyond the defaults, applied unless the environment
+#: already pins them. MedGemma 2 reasons in plain text before its JSON even with
+#: thinking off: on the 2026-12-04 v4 runs the defaults cut off 286 of 367 proposals
+#: (budget 512) and 236 of 367 decisions (budget ~1,500-2,200). Kept here, not in a
+#: notebook cell, because a Colab copy of the notebook does not update on git pull.
+MODEL_TOKEN_BUDGETS: Dict[str, Dict[str, int]] = {
+    "medgemma-2": {"PT_MAX_NEW_TOKENS_PROPOSE": 2048, "PT_MAX_NEW_TOKENS_DECIDE": 4096},
+}
+
+
+def apply_model_budgets(model: str) -> Dict[str, str]:
+    """Set the budgets ``model`` needs (env wins); returns what was set."""
+    applied: Dict[str, str] = {}
+    for fragment, budgets in MODEL_TOKEN_BUDGETS.items():
+        if fragment in str(model or "").lower():
+            for name, value in budgets.items():
+                if not os.getenv(name):
+                    os.environ[name] = str(value)
+                    applied[name] = str(value)
+    if applied:
+        print(f"token budgets for {model}: {applied}")
+    return applied
+
+
 def evaluate(
     dataset: Optional[Any] = None,
     *,
@@ -1597,6 +1621,7 @@ def evaluate(
     already in that file are skipped, so a Colab disconnect costs the cases in
     flight rather than the whole run. ``fresh=True`` starts over.
     """
+    apply_model_budgets(model)
     if dataset is not None and Path(dataset).is_file() and Path(dataset).suffix.lower() == ".csv":
         # A flat CSV (Query, CPT, Hospital, Payer, Plan, Negotiated_rate): derive the
         # cases and answer keys from the price database, then score as usual.
