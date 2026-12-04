@@ -442,3 +442,36 @@ def test_a_bare_five_digit_number_is_not_a_stated_code():
 
     assert result["route"] == "model"
     assert not any(call[0].startswith("lookup") for call in retriever.calls)
+
+
+class ProposingEngine(FakeEngine):
+    """Names G0206 itself; the search only found 77065."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.decide_context = None
+
+    def propose(self, medical, user_query):
+        return '{"cpt_list": [], "hcpcs_list": ["G0206"]}'
+
+    def decide(self, categorization, user_query):
+        self.decide_context = categorization
+        return super().decide(categorization, user_query)
+
+
+def test_consensus_merges_the_models_code_into_the_candidates():
+    retriever = FakeRetriever(cpt_candidates(), pd.DataFrame(columns=["rank", "score", "code", "text"]))
+    engine = ProposingEngine(
+        {"medical": ["diagnostic mammogram"], "hospital": ["UPMC Presbyterian"],
+         "insurer": [], "medication": []},
+        {"use_codes": "both", "cpt_list": ["77065"], "hcpcs_list": ["G0206"]},
+    )
+    pipeline = HealthcarePricingPipeline(retriever=retriever, engine=engine, mrf_data=make_mrf(),
+                                         decide_mode="consensus")
+
+    result = pipeline.run("diagnostic mammogram at UPMC Presbyterian", verbose=False)
+
+    assert engine.decide_context["consensus"] is True
+    hcpcs = engine.decide_context["hcpcs_candidates"]
+    assert [(c["code"], c["source"]) for c in hcpcs] == [("G0206", "model")]
+    assert result["output"]["hcpcs_list"] == ["G0206"], "validated: it is in the merged list"

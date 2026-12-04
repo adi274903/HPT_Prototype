@@ -220,6 +220,9 @@ def main() -> None:
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.90)
     ap.add_argument("--candidates", default="priced", choices=("priced", "all"),
                     help="priced: narrow code candidates to codes the MRF prices; all: as before")
+    ap.add_argument("--decide-mode", default="consensus", choices=("consensus", "search"),
+                    help="consensus: the model names its own codes first, checked in the index "
+                         "and the MRF, merged with the search's; search: as before")
     ap.add_argument("--fresh", action="store_true", help="discard the cases already run")
     ap.add_argument("--allow-snapshot-mismatch", action="store_true")
     args = ap.parse_args()
@@ -290,7 +293,8 @@ def main() -> None:
     # must never pick up (and mix with) another model's finished cases.
     model_tag = re.sub(r"[^a-z0-9.]+", "-", args.model.split("/")[-1].lower()).strip("-")
     tag = "_".join([args.eval_set, *subtypes, model_tag]
-                   + (["allcands"] if args.candidates == "all" else []))
+                   + (["allcands"] if args.candidates == "all" else [])
+                   + (["search"] if args.decide_mode == "search" else []))
     run_jsonl = work / f"eval_run_{tag}.jsonl"
     report_json = work / f"eval_report_{tag}.json"
     results_csv = work / f"eval_results_{tag}.csv"
@@ -301,6 +305,7 @@ def main() -> None:
         subtypes=subtypes, per_subtype=0, max_model_len=args.max_model_len,
         gpu_memory_utilization=args.gpu_memory_utilization,
         db=str(db), fresh=args.fresh, candidates=args.candidates,
+        decide_mode=args.decide_mode,
     )
     print(format_report(report))
 

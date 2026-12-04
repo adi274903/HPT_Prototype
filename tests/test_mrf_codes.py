@@ -74,3 +74,27 @@ def test_the_sql_and_the_frame_agree(tmp_path):
     assert rows["80053"] == ("CPT", 2, "COMPREHENSIVE METABOLIC PANEL", False)
     assert rows["93306"][3] is True
     assert rows["G0206"][0] == "HCPCS"
+
+
+def test_merge_marks_agreement_keeps_unpriced_real_codes_and_drops_made_up_ones():
+    priced = {
+        "29882": {"n_hospitals": 15, "mrf_description": "ARTHRO KNEE MENISCUS REPAIR",
+                  "has_professional": False},
+        "29881": {"n_hospitals": 20, "mrf_description": "ARTHRO KNEE MENISCECTOMY",
+                  "has_professional": False},
+    }
+    searched = [{"code": "29882", "text": "Arthroscopy, knee, surgical; meniscus repair",
+                 "score": 4.4}]
+
+    merged = mrf_codes.merge_candidates(
+        searched, ["29882", "29881", "27490", "99999"], priced,
+        {"29881": "Arthroscopy, knee, surgical; meniscectomy",
+         "27490": "Arthroscopy, knee, for meniscus repair"})
+
+    assert [item["code"] for item in merged] == ["27490", "29881", "29882"], "code order"
+    by_code = {item["code"]: item for item in merged}
+    assert by_code["29882"]["source"] == "search+model"
+    assert by_code["29881"]["source"] == "model"
+    assert by_code["29881"]["billed_as"] == "ARTHRO KNEE MENISCECTOMY"
+    assert by_code["27490"]["hospitals"] == 0, "real but unpriced stays visible"
+    assert "99999" not in by_code, "not in the index: made up"

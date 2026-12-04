@@ -18,7 +18,7 @@ and anything not shaped like a CPT or HCPCS Level II code (10-digit charge numbe
 from __future__ import annotations
 
 import re
-from typing import Any, Dict
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 # CPT: five digits, or four digits plus A (vaccines), F/T (Category II/III),
 # M (lab algorithms) or U (lab analyses). HCPCS Level II: a letter A-V plus four
@@ -159,3 +159,59 @@ def candidate_fields(info: Dict[str, Any]) -> Dict[str, Any]:
     if info.get("has_professional"):
         fields["professional_fee"] = True
     return fields
+
+
+def merge_candidates(
+    searched: Iterable[Mapping[str, Any]],
+    proposed: Iterable[str],
+    priced: Mapping[str, Mapping[str, Any]],
+    index_text: Mapping[str, str],
+) -> List[Dict[str, Any]]:
+    """One candidate list from the search and the model's own codes, for consensus.
+
+    ``searched`` are the (already priced-narrowed) search candidates, ``proposed``
+    the codes the model named before seeing them, ``index_text`` the index
+    descriptor of each proposed code ("" when the index does not hold it: such a
+    code is dropped as made up). Each entry says where it came from -- "search",
+    "model", or "search+model" when both found it -- and carries the price-file
+    context. A proposed code the price file does not price stays in the list with
+    ``hospitals`` 0, so the right code can still win and answer "no published
+    price". Sorted by code: position must carry no meaning.
+    """
+    merged: Dict[str, Dict[str, Any]] = {}
+
+    for item in searched:
+        code = str(item.get("code", "")).strip().upper()
+        if not code or code in merged:
+            continue
+        entry = {"code": code, "family": family(code), "source": "search",
+                 "text": str(item.get("text") or item.get("description") or "")}
+        info = priced.get(code)
+        entry.update(candidate_fields(info) if info else {"hospitals": 0})
+        merged[code] = entry
+
+    for raw in proposed:
+        code = normalize(raw)
+        if not code:
+            continue
+        if code in merged:
+            merged[code]["source"] = "search+model"
+            continue
+        text = str(index_text.get(code) or "")
+        if not text:
+            continue  # not in the index: a made-up or retired code
+        entry = {"code": code, "family": family(code), "source": "model", "text": text}
+        info = priced.get(code)
+        entry.update(candidate_fields(info) if info else {"hospitals": 0})
+        merged[code] = entry
+
+    return [merged[code] for code in sorted(merged)]
+
+
+def split_families(candidates: Iterable[Mapping[str, Any]]) -> tuple:
+    """(CPT candidates, HCPCS candidates) from a merged list."""
+    cpt: List[Dict[str, Any]] = []
+    hcpcs: List[Dict[str, Any]] = []
+    for item in candidates:
+        (hcpcs if item.get("family") == "HCPCS" else cpt).append(dict(item))
+    return cpt, hcpcs

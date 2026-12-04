@@ -105,12 +105,43 @@ def build_intent_prompt(user_query: str) -> str:
     Question: {user_query}
 
     Answer:"""
+def build_proposal_prompt(medical: Any, user_query: str) -> str:
+    """Ask the model for the code(s) it would bill, before it sees any candidates.
+
+    The search misses the right code for about 4 in 10 questions that name no
+    code; the model often knows it. Whatever it names is checked against the code
+    index and the price file before it can be chosen.
+    """
+    return f"""Name the billing codes for this procedure.
+
+Procedure: {json.dumps(medical if isinstance(medical, list) else [medical])}
+Query: {user_query}
+
+Return ONLY one JSON object. No explanation.
+
+Rules:
+- Give the CPT or HCPCS code(s) a hospital would bill for exactly this procedure,
+  most likely first. At most 3 codes in total.
+- If you are not sure of a code, leave it out. Empty lists are a valid answer.
+- Stop immediately after the final }}.
+
+Required JSON:
+{{
+  "cpt_list": [],
+  "hcpcs_list": []
+}}"""
+
+
 def build_decision_prompt(categorization: Mapping[str, Any], user_query: str) -> str:
     """Ask MedGemma to choose a small set of CPT/HCPCS code candidates.
 
     ``categorization`` is expected to carry ``medical``, ``cpt_candidates`` and
-    ``hcpcs_candidates`` (the latter two as records).
+    ``hcpcs_candidates`` (the latter two as records). With ``consensus`` set, the
+    candidates are the merged search + model list and the model chooses by meaning.
     """
+    if categorization.get("consensus"):
+        return _build_consensus_prompt(categorization, user_query)
+
     cpt_candidates = compact_candidates(
         categorization.get("cpt_candidates", []),
         max_candidates=config.max_candidates_per_family(),
@@ -148,6 +179,64 @@ Rules:
 - "use_codes" must be exactly one of: "cpt", "hcpcs", "both", "none".
 - If no selected CPT codes, use an empty CPT list.
 - If no selected HCPCS codes, use an empty HCPCS list.
+- Stop immediately after the final }}.
+
+Required JSON:
+{{
+  "use_codes": "cpt",
+  "cpt_list": [],
+  "hcpcs_list": []
+}}"""
+
+
+def _build_consensus_prompt(categorization: Mapping[str, Any], user_query: str) -> str:
+    """The decision over a merged, code-ordered list: chosen on descriptions.
+
+    MedGemma 2 broke ties by list order ("Both are identical in description. I'll
+    use 45369."), so the list carries no order and no search score, and each code
+    shows the evidence that separates lookalikes: the index descriptor, how the
+    hospitals bill it, how many hospitals do, and who found it.
+    """
+    candidates = [
+        {**item, "text": str(item.get("text", ""))[: config.candidate_text_limit()]}
+        for item in [*(categorization.get("cpt_candidates") or []),
+                     *(categorization.get("hcpcs_candidates") or [])]
+    ]
+    for item in candidates:
+        item.pop("score", None)
+        item.pop("rank", None)
+        item.pop("description", None)
+
+    return f"""Choose the billing code(s) for this procedure.
+
+Procedure: {json.dumps(categorization.get("medical", []))}
+Query: {user_query}
+
+Candidates, in code order (the order means nothing):
+{json.dumps(candidates, ensure_ascii=False)}
+
+Each candidate has:
+- "text": the official code description.
+- "billed_as": how the hospitals describe it in their price file.
+- "hospitals": how many hospitals publish a price for it (0 = none).
+- "source": "search" (found by the search), "model" (named from memory before
+  seeing the list) or "search+model" (both agree).
+
+Return ONLY one complete JSON object. No thought, explanation, Markdown, or text outside JSON.
+
+Rules:
+- Choose by meaning. Match the procedure against "text" and "billed_as": the same
+  body part, the same action (repair is not removal; diagnostic is not with
+  biopsy), the same approach. Never choose a code because it is first.
+- "search+model" is strong evidence, but only if the description also matches.
+- If two codes describe the same service, choose the one whose "billed_as"
+  matches the procedure and that more hospitals price.
+- A code with "hospitals": 0 has no published price. Choose it only if it is
+  clearly the right code; the answer will then say no price is published.
+- A code the query states is the right code.
+- If no candidate matches the procedure, return empty lists.
+- Select at most 3 codes in total. Do not repeat codes.
+- "use_codes" must be exactly one of: "cpt", "hcpcs", "both", "none".
 - Stop immediately after the final }}.
 
 Required JSON:

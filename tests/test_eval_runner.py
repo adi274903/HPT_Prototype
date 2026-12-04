@@ -206,7 +206,7 @@ def test_evaluate_returns_the_report_and_scores_a_case(tmp_path):
 
     assert report["n_cases"] == 1
     assert report["codes"]["dice_mrf"] == 0.0, "an empty answer scores zero, not perfect"
-    assert client.calls == 4, "intent, extract, decide, answer"
+    assert client.calls == 5, "intent, extract, propose, decide, answer"
     assert len((tmp_path / "run.jsonl").read_text().splitlines()) == 1
 
 
@@ -511,9 +511,10 @@ def test_batched_run_matches_sequential_and_sends_one_call_per_round(tmp_path):
     _, one_by_one = run(1)
 
     assert batched == one_by_one
-    # a stated-code case skips decide, so it answers in round 3 and the 4th round is smaller
+    # a stated-code case skips propose and decide, so it answers in round 3; the
+    # model-route cases run two more rounds (propose, decide) before answering
     n_model = sum(1 for record in batched if record["route"] == "model")
-    assert batched_client.batches == [5, 5, 5] + ([n_model] if n_model else []), \
+    assert batched_client.batches == [5, 5, 5] + ([n_model, n_model] if n_model else []), \
         "one call per round, every unfinished case in each"
 
 
@@ -661,7 +662,7 @@ def test_a_stated_code_outside_the_catalog_goes_to_the_model(tmp_path):
              report_path=None, progress=None)
     record = json.loads(out.read_text().splitlines()[0])
     assert record["route"] == "model"
-    assert client.calls == 4
+    assert client.calls == 5, "intent, extract, propose, decide, answer"
 
 
 def test_a_priced_code_outside_the_index_goes_to_the_model(tmp_path, monkeypatch):
@@ -683,7 +684,7 @@ def test_a_priced_code_outside_the_index_goes_to_the_model(tmp_path, monkeypatch
     record = json.loads(out.read_text().splitlines()[0])
     assert record["stated_check"]["77065"]["hospitals_pricing"] == 1
     assert record["route"] == "model"
-    assert client.calls == 4
+    assert client.calls == 5, "intent, extract, propose, decide, answer"
 
 
 def test_every_stated_code_in_the_index_reaches_sql(tmp_path):
@@ -760,3 +761,48 @@ def test_the_run_record_keeps_the_whole_answer(tmp_path):
     record = json.loads(out.read_text().splitlines()[0])
     assert "thought scratch" in record["raw"]["answer"]
     assert "thought scratch" not in record["answer"]
+
+
+def test_consensus_merges_the_models_own_code_checked_in_index_and_price_file(tmp_path):
+    """The model names 77065 before seeing candidates; it is in the catalog and priced
+    in the tiny DB, so it joins the list, and the decision sees it by meaning."""
+    from pt_healthcare.eval_runner import evaluate
+
+    seen = []
+
+    class Proposes(StubClient):
+        def complete(self, prompt, max_tokens=None):
+            seen.append(prompt)
+            if prompt.startswith("Name the billing codes"):
+                self.reply = '{"cpt_list": ["CPT 77065", "99999"], "hcpcs_list": []}'
+            elif prompt.startswith("Choose the billing code"):
+                self.reply = '{"use_codes": "cpt", "cpt_list": ["77065"], "hcpcs_list": []}'
+            else:
+                self.reply = ""
+            return super().complete(prompt, max_tokens)
+
+    out = tmp_path / "run.jsonl"
+    evaluate(_one_case(tmp_path), db=_tiny_db(tmp_path / "tiny.duckdb"), client=Proposes(),
+             out=out, report_path=None, progress=None, decide_mode="consensus")
+    record = json.loads(out.read_text().splitlines()[0])
+
+    assert record["proposal"]["proposed"] == ["77065", "99999"]
+    assert record["proposal"]["in_index"] == ["77065"], "99999 is not a real code"
+    assert record["proposal"]["priced"] == ["77065"]
+    decide = next(p for p in seen if p.startswith("Choose the billing code"))
+    assert '"code": "77065"' in decide and '"hospitals": 1' in decide
+    assert '"code": "99999"' not in decide
+    assert '"score"' not in decide, "no search score: order and rank carry no meaning"
+    assert record["codes_pred"] == ["77065"]
+
+
+def test_search_mode_skips_the_proposal(tmp_path):
+    from pt_healthcare.eval_runner import evaluate
+
+    client = StubClient("")
+    out = tmp_path / "run.jsonl"
+    evaluate(_one_case(tmp_path), db=_tiny_db(tmp_path / "tiny.duckdb"), client=client,
+             out=out, report_path=None, progress=None, decide_mode="search")
+
+    assert client.calls == 4, "intent, extract, decide, answer"
+    assert "proposal" not in json.loads(out.read_text().splitlines()[0])

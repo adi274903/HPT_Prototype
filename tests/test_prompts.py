@@ -154,8 +154,8 @@ def test_every_model_call_is_deterministic():
 
     source = inspect.getsource(MedGemmaEngine)
 
-    assert source.count("do_sample=False") == 3, (
-        "categorize/decide/answer must all be deterministic"
+    assert source.count("do_sample=False") == 4, (
+        "categorize/propose/decide/answer must all be deterministic"
     )
 
 
@@ -313,3 +313,27 @@ def test_user_codes_still_match_the_row_to_the_question_plan():
     assert "original question" in prompt
     assert "hospital, payer and plan" in prompt
     assert "Do not quote the first row just because it is" in prompt
+
+
+def test_consensus_prompt_hides_order_and_score_and_says_choose_by_meaning():
+    prompt = build_decision_prompt(
+        {
+            "medical": ["knee scope surgery repairing one meniscus"],
+            "consensus": True,
+            "cpt_candidates": [
+                {"code": "27490", "text": "Arthroscopy, knee, for meniscus repair",
+                 "score": 5.7, "rank": 1, "source": "search", "hospitals": 0},
+                {"code": "29882", "text": "Arthroscopy, knee, surgical; meniscus repair",
+                 "score": 4.4, "rank": 2, "source": "search+model", "hospitals": 15,
+                 "billed_as": "ARTHROSCOPY, KNEE, SURGICAL; WITH MENISCUS REPAIR"},
+            ],
+            "hcpcs_candidates": [],
+        },
+        "knee scope repairing one meniscus at Upmc Williamsport",
+    )
+
+    assert prompt.startswith("Choose the billing code")
+    assert '"score"' not in prompt and '"rank"' not in prompt
+    assert "the order means nothing" in prompt
+    assert "Never choose a code because it is first" in prompt
+    assert '"source": "search+model"' in prompt

@@ -168,6 +168,15 @@ def candidates_mode() -> str:
     return mode if mode in ("priced", "all") else "priced"
 
 
+def decide_mode() -> str:
+    """``consensus`` (default): before choosing, the model names its own code(s);
+    they are checked in the index and the price file and merged with the search's
+    candidates, and the choice is made on descriptions, not list order. ``search``:
+    the model chooses among the search's candidates only, as before."""
+    mode = _get("PT_DECIDE_MODE", "consensus").strip().lower()
+    return mode if mode in ("consensus", "search") else "consensus"
+
+
 def candidate_depth() -> int:
     """In ``priced`` mode retrieval fetches ``top_k * depth`` codes per family and
     keeps the first ``top_k`` that are priced: 58% of the index's CPT entries and
@@ -200,6 +209,7 @@ DEFAULT_STEP_TOKENS: Dict[str, Tuple[float, int, int]] = {
     "intent": (2.0, 256, 512),
     "categorize": (2.0, 384, 768),
     "decide": (3.0, 768, 1536),
+    "propose": (2.0, 256, 512),
     "answer": (1.5, 768, 1024),
 }
 

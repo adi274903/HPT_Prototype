@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 import pandas as pd
 
 from . import config, mrf_codes, router
-from .parsing import split_reasoning
+from .parsing import parse_json_output, split_reasoning
 from .pricing import sql_answer
 from .utils import clean_list
 from .vocabulary import column_vocabulary, drop_placeholders, resolve_to_vocabulary
@@ -51,6 +51,7 @@ class HealthcarePricingPipeline:
         printer: Callable[[str], None] = print,
         display_fn: Optional[DisplayHook] = None,
         candidates: Optional[str] = None,
+        decide_mode: Optional[str] = None,
     ) -> None:
         self.retriever = retriever
         self.engine = engine
@@ -62,6 +63,9 @@ class HealthcarePricingPipeline:
         # decision model never sees a lookalike no hospital bills (config.candidates_mode).
         self.candidates = candidates or config.candidates_mode()
         self._priced: Optional[Dict[str, Dict[str, Any]]] = None
+        # "consensus": the model names its own codes before seeing the candidates;
+        # they are checked in the index and the MRF and merged in (config.decide_mode).
+        self.decide_mode = decide_mode or config.decide_mode()
 
         # Distinct hospitals/payers from the MRF, computed on first use and then
         # reused: they are injected into the categorizer prompt as a closed
@@ -116,6 +120,52 @@ class HealthcarePricingPipeline:
             keep["rank"] = range(1, len(keep) + 1)
 
         return keep.reset_index(drop=True), dropped
+
+    # ------------------------------------------------------------------
+    def _consensus(self, categorized, user_query, cpt_candidates, hcpcs_candidates, log):
+        """Merge the model's own codes into the candidates (see mrf_codes.merge_candidates).
+
+        Returns the merged (cpt, hcpcs) frames, or the inputs unchanged when the engine
+        or retriever cannot do it (a test double, an engine without ``propose``).
+        """
+        if not hasattr(self.engine, "propose"):
+            return cpt_candidates, hcpcs_candidates, False
+
+        raw = self.engine.propose(categorized.get("medical") or [user_query], user_query)
+        try:
+            named = parse_json_output(raw)
+        except (ValueError, TypeError):
+            named = {}
+        proposed = [mrf_codes.normalize(str(value).upper().replace("CPT", "").replace("HCPCS", ""))
+                    for value in [*(named.get("cpt_list") or []), *(named.get("hcpcs_list") or [])]]
+        proposed = [code for code in dict.fromkeys(proposed) if code]
+
+        searched = [*cpt_candidates.to_dict(orient="records"),
+                    *hcpcs_candidates.to_dict(orient="records")]
+        known = {str(item.get("code", "")).upper(): str(item.get("text", "")) for item in searched}
+        index_text = {code: known[code] for code in proposed if code in known}
+        missing = [code for code in proposed if code not in index_text]
+        if missing:
+            cpt_found, hcpcs_found, _, _ = self._lookup_stated(missing)
+            for frame in (cpt_found, hcpcs_found):
+                for record in frame.to_dict(orient="records"):
+                    index_text[str(record["code"]).upper()] = str(record.get("text") or "")
+
+        merged = mrf_codes.merge_candidates(searched, proposed, self.priced_codes(), index_text)
+        log(f"Model proposed: {proposed}; in the index: "
+            f"{[code for code in proposed if index_text.get(code)]}; agrees with the search: "
+            f"{[code for code in proposed if code in known]}")
+
+        columns = ["rank", "score", "code", "text", "source", "hospitals", "billed_as",
+                   "professional_fee"]
+        cpt, hcpcs = mrf_codes.split_families(merged)
+        frames = []
+        for items in (cpt, hcpcs):
+            frame = pd.DataFrame(items, columns=[c for c in columns if c not in ("rank", "score")])
+            frame.insert(0, "score", 0.0)
+            frame.insert(0, "rank", range(1, len(frame) + 1))
+            frames.append(frame)
+        return frames[0], frames[1], True
 
     # ------------------------------------------------------------------
     def _lookup_stated(self, codes: List[str]):
@@ -325,10 +375,16 @@ class HealthcarePricingPipeline:
             log("\n" + "=" * 80)
             log("STEP 4/7 — Asking decision model to select relevant candidate codes")
 
+            consensus = False
+            if self.decide_mode == "consensus":
+                cpt_candidates, hcpcs_candidates, consensus = self._consensus(
+                    categorized, user_query, cpt_candidates, hcpcs_candidates, log)
+
             decision_context: Mapping[str, Any] = {
                 **categorized,
                 "cpt_candidates": cpt_candidates.to_dict(orient="records"),
                 "hcpcs_candidates": hcpcs_candidates.to_dict(orient="records"),
+                "consensus": consensus,
             }
 
             t0 = time.perf_counter()

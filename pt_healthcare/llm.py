@@ -15,6 +15,7 @@ from .prompts import (
     build_answer_prompt,
     build_categorizer_prompt,
     build_decision_prompt,
+    build_proposal_prompt,
 )
 
 
@@ -92,6 +93,22 @@ class MedGemmaEngine:
     # ------------------------------------------------------------------
     # 3. Patient-facing answer  (notebook cell 18)
     # ------------------------------------------------------------------
+    def propose(self, medical: Any, user_query: str) -> str:
+        """Ask for the model's own code(s), before it sees any candidates."""
+        prompt = build_proposal_prompt(medical, user_query)
+
+        output = self.pipe(
+            [{"role": "user", "content": prompt}],
+            max_new_tokens=config.max_new_tokens("propose", prompt),
+            do_sample=False,
+            return_full_text=True,
+        )
+
+        generated = output[0]["generated_text"]
+        if isinstance(generated, list):
+            return generated[-1]["content"]
+        return generated
+
     def answer(self, user_query: str, output: Any, code_plausible: Any) -> str:
         """Run the answer prompt and return the raw assistant text."""
         prompt = build_answer_prompt(user_query, output, code_plausible)

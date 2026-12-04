@@ -66,6 +66,7 @@ from .prompts import (
     build_categorizer_prompt,
     build_decision_prompt,
     build_intent_prompt,
+    build_proposal_prompt,
 )
 from . import mrf_codes, router
 from .vocabulary import resolve_to_vocabulary
@@ -660,6 +661,20 @@ class Runner:
     # None = every code the index returns.
     priced_codes: Optional[Dict[str, Dict[str, Any]]] = None
     candidate_depth: int = 5
+    # "consensus": the model names its own code(s) first; they are checked in the
+    # index (catalog) and the price file and merged with the search's candidates.
+    decide_mode: str = "search"
+    catalog: Optional[Dict[str, Dict[str, str]]] = None
+
+    def _index_text(self, code: str) -> str:
+        """The index descriptor for ``code``, "" when the index does not hold it."""
+        for family_name in ("CPT", "HCPCS"):
+            text = (self.catalog or {}).get(family_name, {}).get(code)
+            if text:
+                return str(text)
+        if self.catalog is None:  # no catalog loaded: the price file's own wording
+            return str(self.pricer.priced_codes().get(code, {}).get("mrf_description") or "")
+        return ""
 
     def _narrow(self, items: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
         """The first top_k priced candidates, each with how widely it is billed and the
@@ -815,6 +830,36 @@ class Runner:
             decided: Dict[str, Any] = {"cpt_list": [c for c in stated if not is_hcpcs(c)],
                                        "hcpcs_list": [c for c in stated if is_hcpcs(c)]}
         else:
+            if self.decide_mode == "consensus":
+                proposal_prompt = build_proposal_prompt(categorized["medical"] or [query], query)
+                proposal = yield (
+                    proposal_prompt, config.max_new_tokens("propose", proposal_prompt))
+                record["latency_ms"]["propose"] = proposal.latency_ms
+                if proposal.error:
+                    record["errors"].append("propose: " + proposal.error)
+                named = safe_parse(proposal.text)
+                if not named:
+                    record["parse_failures"].append("propose")
+                proposed = [mrf_codes.normalize(re.sub(r"^(?:CPT|HCPCS)\s*(?:CODE)?\s*#?:?\s*", "",
+                                                       str(value).strip().upper()))
+                            for value in [*(named.get("cpt_list") or []), *(named.get("hcpcs_list") or [])]]
+                proposed = [code for code in dict.fromkeys(proposed) if code]
+                index_text = {code: self._index_text(code) for code in proposed}
+                priced_info = self.pricer.priced_codes()
+                merged = mrf_codes.merge_candidates(
+                    candidate_cpt + candidate_hcpcs, proposed, priced_info, index_text)
+                record["proposal"] = {
+                    "proposed": proposed,
+                    "in_index": [code for code in proposed if index_text[code]],
+                    "priced": [code for code in proposed if code in priced_info],
+                    "agree_with_search": [code for code in proposed if code in retrieved],
+                    "key_proposed": bool(set(proposed) & (truth_codes_mrf | truth_codes_all)),
+                }
+                merged_cpt, merged_hcpcs = mrf_codes.split_families(merged)
+                decision_context = {**decision_context, "cpt_candidates": merged_cpt,
+                                    "hcpcs_candidates": merged_hcpcs, "consensus": True}
+                # `retrieved` stays search-only: codes_override then counts the codes
+                # that came from outside the search, the model's own included.
             decision_prompt = build_decision_prompt(decision_context, query)
             decision = yield (
                 decision_prompt, config.max_new_tokens("decide", decision_prompt))
@@ -1111,6 +1156,16 @@ def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> 
                                      per_class_f1(records, INTENT_LABELS).items() if block["support"] > 0),
             "confusion": confusion(records),
         },
+        # consensus mode only: how often the model's own code was right, real and
+        # priced, and how often it agreed with the search (the cases that ran it)
+        "proposal": {
+            "n": len(proposals := [record["proposal"] for record in records if record.get("proposal")]),
+            "key_proposed": ratio(sum(1 for p in proposals if p["key_proposed"]), len(proposals)),
+            "any_in_index": ratio(sum(1 for p in proposals if p["in_index"]), len(proposals)),
+            "any_priced": ratio(sum(1 for p in proposals if p["priced"]), len(proposals)),
+            "agrees_with_search": ratio(sum(1 for p in proposals if p["agree_with_search"]),
+                                        len(proposals)),
+        },
         "retrieval": {
             "recall_at_k": mean(record["retrieval"]["recall_at_k"] for record in records),
             "mrr": mean(record["retrieval"]["mrr"] for record in records),
@@ -1124,13 +1179,13 @@ def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> 
             "generation_errors": _error_counts(records),
             "parse_failures_by_step": {
                 step: sum(1 for record in records if step in record["parse_failures"])
-                for step in ("intent", "extract", "decide", "answer")},
+                for step in ("intent", "extract", "propose", "decide", "answer")},
             # a stated-code case never calls decide, so a step's latency covers the cases that ran it
             "latency_ms": {step: {"mean": mean(record["latency_ms"][step] for record in records
                                                if step in record["latency_ms"]),
                                   "p95": percentile([record["latency_ms"][step] for record in records
                                                      if step in record["latency_ms"]], 0.95)}
-                           for step in ("intent", "extract", "decide", "answer")},
+                           for step in ("intent", "extract", "propose", "decide", "answer")},
             "tokens": {"prompt": meta.get("prompt_tokens"), "completion": meta.get("completion_tokens")},
         },
     }
@@ -1506,6 +1561,7 @@ def evaluate(
     top_k: int = 10,
     retrieve: str = "both",
     candidates: Optional[str] = None,
+    decide_mode: Optional[str] = None,
     subtypes: Sequence[str] = (),
     per_subtype: int = 0,
     limit: int = 0,
@@ -1592,20 +1648,23 @@ def evaluate(
                                   gpu_memory_utilization=gpu_memory_utilization,
                                   dtype=dtype)
 
+        catalog: Optional[Dict[str, Dict[str, str]]]
         try:
+            catalog = resolve_catalog(catalog_dir, qdrant_path)
             known_codes: Optional[Set[str]] = {
-                str(code).upper() for texts in resolve_catalog(catalog_dir, qdrant_path).values()
-                for code in texts}
+                str(code).upper() for texts in catalog.values() for code in texts}
         except Exception:  # noqa: BLE001 - no catalog: every stated code takes the fast path
-            known_codes = None
+            catalog, known_codes = None, None
         from . import config as config_module
 
         # "priced" (default): the decision model only sees codes the MRF prices.
         candidates = (candidates or config_module.candidates_mode()).strip().lower()
+        decide_mode = (decide_mode or config_module.decide_mode()).strip().lower()
         runner = Runner(client=cast("ChatClient", client), retriever=retriever_object, pricer=pricer,
                         top_k=top_k, retrieve_family=retrieve, known_codes=known_codes,
                         priced_codes=pricer.priced_codes() if candidates == "priced" else None,
-                        candidate_depth=config_module.candidate_depth())
+                        candidate_depth=config_module.candidate_depth(),
+                        decide_mode=decide_mode, catalog=catalog)
 
         out_path = Path(out)
         previous = [] if fresh else (load_jsonl(out_path) if out_path.exists() else [])
@@ -1631,7 +1690,7 @@ def evaluate(
         report = aggregate(records, {
             "backend": backend, "model": model, "base_url": base_url,
             "retriever": retriever, "top_k": top_k, "dataset": str(dataset_dir),
-            "candidates": candidates,
+            "candidates": candidates, "decide_mode": decide_mode,
             "prompt_tokens": getattr(client, "tokens_in", None),
             "completion_tokens": getattr(client, "tokens_out", None),
         })
@@ -1668,6 +1727,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--top-k", type=int, default=10)
     parser.add_argument("--retrieve", default="both", choices=["both", "cpt", "hcpcs"])
     parser.add_argument("--device", default=None, help="hf backend device, e.g. cuda")
+    parser.add_argument("--decide-mode", default=None, choices=["consensus", "search"],
+                        help="consensus (default): the model names its own codes first, "
+                             "checked in the index and price file, merged with the search's; "
+                             "search: choose among the search's candidates only")
     parser.add_argument("--candidates", default=None, choices=["priced", "all"],
                         help="priced (default): narrow code candidates to codes the MRF "
                              "prices; all: every code the index returns")
@@ -1683,7 +1746,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     report = evaluate(
         args.dataset, backend=args.backend, model=args.model, base_url=args.base_url,
         db=args.db, catalog_dir=args.catalog_dir, retriever=args.retriever,
-        candidates=args.candidates,
+        candidates=args.candidates, decide_mode=args.decide_mode,
         qdrant_path=args.qdrant_path, top_k=args.top_k, retrieve=args.retrieve,
         subtypes=[value for value in args.subtypes.split(",") if value.strip()],
         per_subtype=args.per_subtype, limit=args.limit, fresh=args.fresh,
