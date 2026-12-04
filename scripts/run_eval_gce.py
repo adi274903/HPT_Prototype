@@ -218,6 +218,8 @@ def main() -> None:
     ap.add_argument("--model", default="google/medgemma-1.5-4b-it")
     ap.add_argument("--max-model-len", type=int, default=8192)
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.90)
+    ap.add_argument("--candidates", default="priced", choices=("priced", "all"),
+                    help="priced: narrow code candidates to codes the MRF prices; all: as before")
     ap.add_argument("--fresh", action="store_true", help="discard the cases already run")
     ap.add_argument("--allow-snapshot-mismatch", action="store_true")
     args = ap.parse_args()
@@ -257,6 +259,13 @@ def main() -> None:
     import duckdb
 
     con = duckdb.connect(str(db), read_only=True)
+    has_codes = "mrf_codes" in {row[0] for row in con.execute("SHOW TABLES").fetchall()}
+    con.close()
+    if not has_codes:  # a DB built before the table existed: add it, no rebuild
+        subprocess.run([sys.executable, "-u", "scripts/prepare_eval_mrf.py",
+                        "--out", str(db), "--codes-only"], check=True)
+
+    con = duckdb.connect(str(db), read_only=True)
     tables = {row[0] for row in con.execute("SHOW TABLES").fetchall()}
     if not {"combos", "rows_ext"} <= tables:
         raise SystemExit(f"{db} is incomplete; delete it and rerun")
@@ -280,7 +289,8 @@ def main() -> None:
     # The model is in the name: runs resume from their own file, so a second model
     # must never pick up (and mix with) another model's finished cases.
     model_tag = re.sub(r"[^a-z0-9.]+", "-", args.model.split("/")[-1].lower()).strip("-")
-    tag = "_".join([args.eval_set, *subtypes, model_tag])
+    tag = "_".join([args.eval_set, *subtypes, model_tag]
+                   + (["allcands"] if args.candidates == "all" else []))
     run_jsonl = work / f"eval_run_{tag}.jsonl"
     report_json = work / f"eval_report_{tag}.json"
     results_csv = work / f"eval_results_{tag}.csv"
@@ -290,7 +300,7 @@ def main() -> None:
         backend="vllm", model=args.model, dtype="bfloat16",
         subtypes=subtypes, per_subtype=0, max_model_len=args.max_model_len,
         gpu_memory_utilization=args.gpu_memory_utilization,
-        db=str(db), fresh=args.fresh,
+        db=str(db), fresh=args.fresh, candidates=args.candidates,
     )
     print(format_report(report))
 

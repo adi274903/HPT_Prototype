@@ -1,0 +1,76 @@
+"""The priced-code list: normalisation, professional lines, candidate fields."""
+
+import pandas as pd
+
+from pt_healthcare import mrf_codes
+
+
+def test_normalize_keeps_base_codes_and_drops_modifiers_and_junk():
+    assert [mrf_codes.normalize(raw) for raw in (
+        "45378", " 45378-PT ", "93306-26", "P9017BL", "0001A", "0791T",
+        "1109900001", "(BLANK)", "W9049", "",
+    )] == ["45378", "45378", "93306", "P9017", "0001A", "0791T", "", "", "", ""]
+
+
+def test_from_frame_counts_hospitals_and_keeps_the_mrf_description():
+    frame = pd.DataFrame({
+        "CPT": ["80053", "80053", "80054", "93306-26", "93306", None],
+        "HCPCS": [None, None, None, None, None, "G0206"],
+        "hospital_name": ["A", "B", "A", "A", "B", "A"],
+        "description": ["COMPREHENSIVE METABOLIC PANEL", "COMPREHENSIVE METABOLIC PANEL",
+                        "IOMPONENT CANNOT INACTIVATE", "ECHO TTE", "ECHO TTE", "MAMMO DX"],
+    })
+
+    codes = mrf_codes.from_frame(frame)
+
+    assert codes["80053"] == {"n_hospitals": 2, "mrf_description": "COMPREHENSIVE METABOLIC PANEL",
+                              "has_professional": False}
+    assert codes["80054"]["mrf_description"] == "IOMPONENT CANNOT INACTIVATE"
+    assert codes["93306"]["has_professional"] is True, "modifier 26 is a professional line"
+    assert codes["G0206"]["n_hospitals"] == 1
+
+
+def test_professional_needs_fee_wording_not_the_word_professional():
+    frame = pd.DataFrame({
+        "CPT": ["36415", "99999"],
+        "hospital_name": ["A", "A"],
+        "description": ["VENIPUNCTURE, NECESSITATING THE SKILL OF A PHYSICIAN OR OTHER "
+                        "QUALIFIED HEALTH CARE PROFESSIONAL", "PRO FEE LEVEL 3"],
+    })
+
+    codes = mrf_codes.from_frame(frame)
+
+    assert codes["36415"]["has_professional"] is False
+    assert codes["99999"]["has_professional"] is True
+
+
+def test_candidate_fields_carry_the_price_file_context():
+    assert mrf_codes.candidate_fields(
+        {"n_hospitals": 28, "mrf_description": "COMPREHENSIVE METABOLIC PANEL",
+         "has_professional": False}
+    ) == {"hospitals": 28, "billed_as": "COMPREHENSIVE METABOLIC PANEL"}
+    assert mrf_codes.candidate_fields(
+        {"n_hospitals": 29, "mrf_description": "ACUITY LEVEL 3", "has_professional": True}
+    )["professional_fee"] is True
+
+
+def test_the_sql_and_the_frame_agree(tmp_path):
+    import duckdb
+
+    con = duckdb.connect(str(tmp_path / "t.duckdb"))
+    con.execute("CREATE TABLE rows_ext (row_id VARCHAR, hospital VARCHAR, description VARCHAR,"
+                " cpt VARCHAR, hcpcs VARCHAR, rate DOUBLE)")
+    con.execute("INSERT INTO rows_ext VALUES "
+                "('1','A','COMPREHENSIVE METABOLIC PANEL','80053',NULL,10),"
+                "('2','B','COMPREHENSIVE METABOLIC PANEL','80053',NULL,11),"
+                "('3','A','ECHO TTE','93306-26',NULL,50),"
+                "('4','A','MAMMO DX',NULL,'G0206',90),"
+                "('5','A','NO RATE','27490',NULL,NULL),"
+                "('6','A','CHARGE','1109900001',NULL,5)")
+    rows = {code: (family, n, description, professional) for code, family, n, _, description, _, professional
+            in con.execute(mrf_codes.MRF_CODES_SQL).fetchall()}
+
+    assert set(rows) == {"80053", "93306", "G0206"}, "unpriced and non-code lines are dropped"
+    assert rows["80053"] == ("CPT", 2, "COMPREHENSIVE METABOLIC PANEL", False)
+    assert rows["93306"][3] is True
+    assert rows["G0206"][0] == "HCPCS"

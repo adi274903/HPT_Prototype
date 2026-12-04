@@ -161,6 +161,20 @@ def max_candidates_per_family() -> int:
     return _get_int("PT_MAX_CANDIDATES", DEFAULT_MAX_CANDIDATES)
 
 
+def candidates_mode() -> str:
+    """``priced`` (default): code candidates are narrowed to codes the price file
+    prices (see ``mrf_codes``). ``all``: every code the index returns, as before."""
+    mode = _get("PT_CANDIDATES", "priced").strip().lower()
+    return mode if mode in ("priced", "all") else "priced"
+
+
+def candidate_depth() -> int:
+    """In ``priced`` mode retrieval fetches ``top_k * depth`` codes per family and
+    keeps the first ``top_k`` that are priced: 58% of the index's CPT entries and
+    86% of its HCPCS entries are priced nowhere, so a top-10 alone would run dry."""
+    return max(1, _get_int("PT_CANDIDATE_DEPTH", 5))
+
+
 def candidate_text_limit() -> int:
     return _get_int("PT_CANDIDATE_TEXT_LIMIT", DEFAULT_CANDIDATE_TEXT_LIMIT)
 

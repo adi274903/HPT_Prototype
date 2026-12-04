@@ -280,8 +280,39 @@ def test_top_k_is_forwarded_to_the_retriever():
 
     pipeline.run("query", verbose=False)
 
+    # priced mode (default) fetches deeper, then keeps the first 3 priced codes
+    from pt_healthcare import config
+
+    assert retriever.calls[0][2] == 3 * config.candidate_depth()
+    assert retriever.calls[1][2] == 3 * config.candidate_depth()
+
+
+def test_top_k_is_forwarded_unchanged_with_all_candidates():
+    pipeline, retriever, _ = make_pipeline(
+        {"use_codes": "cpt", "cpt_list": [], "hcpcs_list": []},
+        top_k=3,
+        candidates="all",
+    )
+
+    pipeline.run("query", verbose=False)
+
     assert retriever.calls[0][2] == 3
     assert retriever.calls[1][2] == 3
+
+
+def test_candidates_are_narrowed_to_codes_the_mrf_prices():
+    """76090 is in the index but no MRF row lists it: the decision never sees it."""
+    pipeline, _, _ = make_pipeline(
+        {"use_codes": "cpt", "cpt_list": ["77065"], "hcpcs_list": []}
+    )
+
+    result = pipeline.run("diagnostic mammogram at UPMC Presbyterian", verbose=False)
+
+    cpt = result["cpt_candidates"]
+    assert cpt["code"].tolist() == ["77065"]
+    assert cpt.iloc[0]["hospitals"] == 1
+    assert cpt.iloc[0]["billed_as"] == "MAMMO DIGITAL DX UNI WWO CAD"
+    assert result["output"]["cpt_list"] == ["77065"]
 
 
 def test_verbose_uses_the_injected_printer():

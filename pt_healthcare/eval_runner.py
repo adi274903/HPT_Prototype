@@ -67,7 +67,7 @@ from .prompts import (
     build_decision_prompt,
     build_intent_prompt,
 )
-from . import router
+from . import mrf_codes, router
 from .vocabulary import resolve_to_vocabulary
 
 FIELD_ORDER = ("medical", "hospital", "insurer", "medication")
@@ -551,6 +551,23 @@ class Pricer:
             "SELECT DISTINCT payer FROM combos WHERE payer IS NOT NULL").fetchall()})
         columns = {row[0] for row in self.con.execute("DESCRIBE code_hospital").fetchall()}
         self._coverage_indexed = "code" in columns
+        self._priced: Optional[Dict[str, Dict[str, Any]]] = None
+
+    def priced_codes(self) -> Dict[str, Dict[str, Any]]:
+        """``{code: {n_hospitals, mrf_description, has_professional}}``: the mrf_codes
+        table, or the same query over rows_ext for a DB built before it existed."""
+        if self._priced is None:
+            tables = {row[0] for row in self.con.execute("SHOW TABLES").fetchall()}
+            columns = {row[0] for row in self.con.execute("DESCRIBE rows_ext").fetchall()}
+            source = ("mrf_codes" if "mrf_codes" in tables else "(" + mrf_codes.mrf_codes_sql(
+                "trim(description)" if "description" in columns else "NULL") + ")")
+            self._priced = {
+                str(code): {"n_hospitals": int(n), "mrf_description": description or "",
+                            "has_professional": bool(professional)}
+                for code, n, description, professional in self.con.execute(
+                    f"SELECT code, n_hospitals, mrf_description, has_professional FROM {source}"
+                ).fetchall()}
+        return self._priced
 
     def code_hospitals(self, code: str) -> Set[str]:
         """Hospitals (lower case) that publish a price for ``code`` anywhere in the file.
@@ -638,6 +655,28 @@ class Runner:
     top_k: int = 10
     retrieve_family: str = "both"
     known_codes: Optional[Set[str]] = None   # catalog codes; a stated code outside it goes to the model
+    # {code: info} from Pricer.priced_codes: when set, candidates are narrowed to codes
+    # the MRF prices (fetch top_k * candidate_depth, keep the first top_k priced).
+    # None = every code the index returns.
+    priced_codes: Optional[Dict[str, Dict[str, Any]]] = None
+    candidate_depth: int = 5
+
+    def _narrow(self, items: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], int]:
+        """The first top_k priced candidates, each with how widely it is billed and the
+        hospitals' own description (mrf_codes.candidate_fields)."""
+        if self.priced_codes is None:
+            return items[: self.top_k], 0
+        kept: List[Dict[str, Any]] = []
+        dropped = 0
+        for item in items:
+            code = str(item.get("code", "")).strip().upper()
+            info = self.priced_codes.get(code)
+            if not info:
+                dropped += 1
+                continue
+            if len(kept) < self.top_k:
+                kept.append({**item, **mrf_codes.candidate_fields(info)})
+        return kept, dropped
 
     def run_case(self, case: Mapping[str, Any], target: Mapping[str, Any]) -> Dict[str, Any]:
         """One case, one generation at a time."""
@@ -723,15 +762,19 @@ class Runner:
 
         # 3. retrieval --------------------------------------------------------
         medical_text = " ".join([*categorized["medical"], *categorized["medication"]])
-        candidate_cpt = (self.retriever.retrieve(medical_text, "CPT", self.top_k)
-                         if self.retrieve_family in ("both", "cpt") else [])
-        candidate_hcpcs = (self.retriever.retrieve(medical_text, "HCPCS", self.top_k)
-                           if self.retrieve_family in ("both", "hcpcs") else [])
+        depth = self.top_k * (self.candidate_depth if self.priced_codes is not None else 1)
+        candidate_cpt, dropped_cpt = self._narrow(
+            self.retriever.retrieve(medical_text, "CPT", depth)
+            if self.retrieve_family in ("both", "cpt") else [])
+        candidate_hcpcs, dropped_hcpcs = self._narrow(
+            self.retriever.retrieve(medical_text, "HCPCS", depth)
+            if self.retrieve_family in ("both", "hcpcs") else [])
         ranked = [item["code"] for item in candidate_cpt + candidate_hcpcs]
         record["retrieval"] = {
             "recall_at_k": recall_at_k(ranked, truth_codes_mrf, len(ranked)),
             "mrr": reciprocal_rank(ranked, truth_codes_mrf),
             "n_candidates": len(ranked),
+            "dropped_unpriced": dropped_cpt + dropped_hcpcs,
             "query": medical_text,
             "candidates": [{"family": family, "rank": rank, "code": item.get("code"),
                             "description": item.get("description") or item.get("text"),
@@ -1462,6 +1505,7 @@ def evaluate(
     qdrant_path: Optional[str] = None,
     top_k: int = 10,
     retrieve: str = "both",
+    candidates: Optional[str] = None,
     subtypes: Sequence[str] = (),
     per_subtype: int = 0,
     limit: int = 0,
@@ -1554,8 +1598,14 @@ def evaluate(
                 for code in texts}
         except Exception:  # noqa: BLE001 - no catalog: every stated code takes the fast path
             known_codes = None
+        from . import config as config_module
+
+        # "priced" (default): the decision model only sees codes the MRF prices.
+        candidates = (candidates or config_module.candidates_mode()).strip().lower()
         runner = Runner(client=cast("ChatClient", client), retriever=retriever_object, pricer=pricer,
-                        top_k=top_k, retrieve_family=retrieve, known_codes=known_codes)
+                        top_k=top_k, retrieve_family=retrieve, known_codes=known_codes,
+                        priced_codes=pricer.priced_codes() if candidates == "priced" else None,
+                        candidate_depth=config_module.candidate_depth())
 
         out_path = Path(out)
         previous = [] if fresh else (load_jsonl(out_path) if out_path.exists() else [])
@@ -1581,6 +1631,7 @@ def evaluate(
         report = aggregate(records, {
             "backend": backend, "model": model, "base_url": base_url,
             "retriever": retriever, "top_k": top_k, "dataset": str(dataset_dir),
+            "candidates": candidates,
             "prompt_tokens": getattr(client, "tokens_in", None),
             "completion_tokens": getattr(client, "tokens_out", None),
         })
@@ -1617,6 +1668,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--top-k", type=int, default=10)
     parser.add_argument("--retrieve", default="both", choices=["both", "cpt", "hcpcs"])
     parser.add_argument("--device", default=None, help="hf backend device, e.g. cuda")
+    parser.add_argument("--candidates", default=None, choices=["priced", "all"],
+                        help="priced (default): narrow code candidates to codes the MRF "
+                             "prices; all: every code the index returns")
     parser.add_argument("--retriever", default="lexical", choices=["lexical", "qdrant"],
                         help="lexical needs no GPU; qdrant loads MedTE and the snapshot")
     parser.add_argument("--qdrant-path", default=None)
@@ -1629,6 +1683,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     report = evaluate(
         args.dataset, backend=args.backend, model=args.model, base_url=args.base_url,
         db=args.db, catalog_dir=args.catalog_dir, retriever=args.retriever,
+        candidates=args.candidates,
         qdrant_path=args.qdrant_path, top_k=args.top_k, retrieve=args.retrieve,
         subtypes=[value for value in args.subtypes.split(",") if value.strip()],
         per_subtype=args.per_subtype, limit=args.limit, fresh=args.fresh,

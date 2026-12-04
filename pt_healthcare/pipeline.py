@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 
 import pandas as pd
 
-from . import config, router
+from . import config, mrf_codes, router
 from .parsing import split_reasoning
 from .pricing import sql_answer
 from .utils import clean_list
@@ -50,6 +50,7 @@ class HealthcarePricingPipeline:
         top_k: Optional[int] = None,
         printer: Callable[[str], None] = print,
         display_fn: Optional[DisplayHook] = None,
+        candidates: Optional[str] = None,
     ) -> None:
         self.retriever = retriever
         self.engine = engine
@@ -57,6 +58,10 @@ class HealthcarePricingPipeline:
         self.top_k = config.top_k() if top_k is None else top_k
         self.printer = printer
         self.display_fn = display_fn or _default_display
+        # "priced": code candidates are narrowed to codes the MRF prices, so the
+        # decision model never sees a lookalike no hospital bills (config.candidates_mode).
+        self.candidates = candidates or config.candidates_mode()
+        self._priced: Optional[Dict[str, Dict[str, Any]]] = None
 
         # Distinct hospitals/payers from the MRF, computed on first use and then
         # reused: they are injected into the categorizer prompt as a closed
@@ -76,6 +81,41 @@ class HealthcarePricingPipeline:
         if self._payers is None:
             self._payers = column_vocabulary(self.mrf_data, "payer_name")
         return self._payers
+
+    # ------------------------------------------------------------------
+    def priced_codes(self) -> Dict[str, Dict[str, Any]]:
+        """``{code: {n_hospitals, mrf_description, has_professional}}`` (cached)."""
+        if self._priced is None:
+            self._priced = mrf_codes.from_frame(self.mrf_data)
+        return self._priced
+
+    def _retrieval_k(self) -> int:
+        return self.top_k * config.candidate_depth() if self.candidates == "priced" else self.top_k
+
+    def _narrow(self, frame: pd.DataFrame) -> tuple:
+        """Keep the first ``top_k`` candidates the MRF prices; returns (frame, dropped).
+
+        Each kept candidate carries how many hospitals price it and how the hospitals
+        describe it (mrf_codes.candidate_fields), so a code billed at 2 hospitals as "IOMPONENT CANNOT
+        INACTIVATE" does not read like one billed at 28 as "COMPREHENSIVE METABOLIC
+        PANEL" (80054 vs 80053, identical in the index).
+        """
+        if self.candidates != "priced" or frame is None or frame.empty or "code" not in frame:
+            return frame, 0
+
+        priced = self.priced_codes()
+        codes = frame["code"].astype(str).str.strip().str.upper()
+        keep = frame[codes.isin(priced)].head(self.top_k).copy()
+        dropped = int((~codes.isin(priced)).sum())
+
+        if not keep.empty:
+            fields = [mrf_codes.candidate_fields(priced[str(code).strip().upper()])
+                      for code in keep["code"]]
+            for name in ("hospitals", "billed_as", "professional_fee"):
+                keep[name] = [f.get(name) for f in fields]
+            keep["rank"] = range(1, len(keep) + 1)
+
+        return keep.reset_index(drop=True), dropped
 
     # ------------------------------------------------------------------
     def _lookup_stated(self, codes: List[str]):
@@ -255,9 +295,12 @@ class HealthcarePricingPipeline:
 
             t0 = time.perf_counter()
 
-            cpt_candidates = self.retriever.retrieve_cpt(categorized, top_k=self.top_k)
+            cpt_candidates, dropped = self._narrow(
+                self.retriever.retrieve_cpt(categorized, top_k=self._retrieval_k()))
 
             log(f"CPT retrieval completed in {time.perf_counter() - t0:.2f}s")
+            if dropped:
+                log(f"Dropped {dropped} CPT candidates the price file does not price")
             show_df(cpt_candidates, "Top CPT candidates:")
 
             # ---------------------------------------------------------
@@ -268,9 +311,12 @@ class HealthcarePricingPipeline:
 
             t0 = time.perf_counter()
 
-            hcpcs_candidates = self.retriever.retrieve_hcpcs(categorized, top_k=self.top_k)
+            hcpcs_candidates, dropped = self._narrow(
+                self.retriever.retrieve_hcpcs(categorized, top_k=self._retrieval_k()))
 
             log(f"HCPCS retrieval completed in {time.perf_counter() - t0:.2f}s")
+            if dropped:
+                log(f"Dropped {dropped} HCPCS candidates the price file does not price")
             show_df(hcpcs_candidates, "Top HCPCS candidates:")
 
             # ---------------------------------------------------------

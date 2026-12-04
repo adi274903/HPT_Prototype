@@ -288,8 +288,9 @@ def test_several_codes_each_reach_the_answer_and_none_is_lost():
     assert "- 45378: 30 rows" in prompt
     assert "- 88305: 3 rows" in prompt
     assert "- 45380: no published price rows" in prompt
-    assert prompt.count("row b") == 3, "the second code keeps its rows"
-    assert prompt.count("row ") == 12
+    row_lines = [line for line in prompt.splitlines() if line.startswith("row ")]
+    assert sum(line.startswith("row b") for line in row_lines) == 3, "the second code keeps its rows"
+    assert len(row_lines) == 12
     assert "not in the code index (no price was looked up): 99999" in prompt
     assert "Answer for every code the user gave" in prompt
     assert "candidates only" not in prompt

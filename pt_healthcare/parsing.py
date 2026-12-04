@@ -228,13 +228,24 @@ def compact_candidates(
 
         seen_codes.add(code)
 
-        compact.append(
-            {
-                "code": code,
-                "text": str(item.get("text", ""))[:text_limit],
-                "score": round(float(item.get("score", 0.0)), 4),
-            }
-        )
+        entry = {
+            "code": code,
+            "text": str(item.get("text", ""))[:text_limit],
+            "score": round(float(item.get("score", 0.0)), 4),
+        }
+
+        # Price-file context, when retrieval was narrowed to priced codes: kept out
+        # of "text" so the descriptor's length limit cannot cut it off.
+        hospitals = item.get("hospitals")
+        if hospitals == hospitals and hospitals is not None:  # NaN != NaN
+            entry["hospitals"] = int(hospitals)
+        billed_as = item.get("billed_as")
+        if isinstance(billed_as, str) and billed_as:
+            entry["billed_as"] = billed_as[:text_limit]
+        if item.get("professional_fee") is True:
+            entry["professional_fee"] = True
+
+        compact.append(entry)
 
         if len(compact) >= max_candidates:
             break

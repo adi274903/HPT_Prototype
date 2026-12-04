@@ -139,6 +139,9 @@ Rules:
 - If a suitable code is among the supplied candidates, choose it from the candidates.
 - Only if no suitable code is among the candidates, return the correct code yourself.
 - A code the query states is the suitable code.
+- Candidates may show "hospitals" (how many hospitals price the code) and "billed_as"
+  (how the hospitals describe it). When two candidates describe the same service, pick
+  the one whose "billed_as" matches the procedure and that more hospitals price.
 - Select at most 5 unique CPT codes.
 - Select at most 5 unique HCPCS codes.
 - Do not repeat codes.

@@ -4,7 +4,7 @@
     ~/.hermes/bin/uv run --with duckdb python3 scripts/prepare_eval_mrf.py \
         --mrf ~/Downloads/everyUPMCmrf_clean.csv --out .cache/mrf_eval.duckdb
 
-Creates two tables in --out (rebuilt from scratch each run):
+Creates these tables in --out (rebuilt from scratch each run):
 
   rows_ext  one row per MRF row, only the columns the eval needs, prices cast to DOUBLE
   combos    one row per (code, family, hospital, payer, plan, setting, rate). The MRF
@@ -13,6 +13,12 @@ Creates two tables in --out (rebuilt from scratch each run):
             1433.69, but only 4822417 carries gross and cash. Combos keeps the more
             complete row. `setting` is part of the key because inpatient/outpatient
             twins (71046 rows 1081022/1081023) are legitimately distinct rows.
+
+  mrf_codes one row per billing code the file prices (CPT and HCPCS Level II, modifier
+            suffix dropped), with how many hospitals and rows price it. Retrieval keeps
+            only these codes as candidates; see pt_healthcare/mrf_codes.py.
+
+`--codes-only` adds mrf_codes to an existing --out without rebuilding the rest.
 
 `family` labels which MRF column the code came from; a row with both columns set
 appears twice, once per family, because a CPT query and a HCPCS query are different
@@ -27,6 +33,9 @@ import time
 from pathlib import Path
 
 import duckdb
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pt_healthcare.mrf_codes import MRF_CODES_SQL  # noqa: E402
 
 COLUMNS = """
     row_id,
@@ -49,7 +58,15 @@ def main() -> int:
     ap.add_argument("--mrf", default=str(Path.home() / "Downloads" / "everyUPMCmrf_clean.csv"))
     ap.add_argument("--out", default=".cache/mrf_eval.duckdb")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--codes-only", action="store_true",
+                    help="add the mrf_codes table to an existing --out and stop")
     args = ap.parse_args()
+
+    if args.codes_only:
+        con = duckdb.connect(str(args.out))
+        create_mrf_codes(con)
+        con.close()
+        return 0
 
     if not Path(args.mrf).is_file():
         return print(f"missing MRF: {args.mrf}") or 2
@@ -137,10 +154,23 @@ def main() -> int:
 
     con.execute("CREATE INDEX combos_code ON combos (code, family)")
     con.execute("CREATE INDEX coverage_code ON code_hospital (code, family)")
+    create_mrf_codes(con)
     con.close()
 
     print(f"wrote {out}  ({out.stat().st_size / 1e6:.0f} MB)")
     return 0
+
+
+def create_mrf_codes(con) -> None:
+    """(Re)build mrf_codes from rows_ext and print the per-family counts."""
+    t0 = time.perf_counter()
+    con.execute("DROP TABLE IF EXISTS mrf_codes")
+    con.execute(f"CREATE TABLE mrf_codes AS {MRF_CODES_SQL}")
+    for family, n_codes, n_rows in con.execute(
+        "SELECT family, count(*), sum(n_rows) FROM mrf_codes GROUP BY family ORDER BY family"
+    ).fetchall():
+        print(f"mrf_codes {family}: {n_codes:,} priced codes over {n_rows:,} rows")
+    print(f"mrf_codes built in {time.perf_counter() - t0:.0f}s")
 
 
 if __name__ == "__main__":
