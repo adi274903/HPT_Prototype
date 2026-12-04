@@ -826,6 +826,7 @@ class Runner:
         record["route"] = ("model" if not stated else
                            "stated_code" if any(coverage[code] for code in stated) else
                            "stated_code_unpriced")
+        proposal_text: Optional[str] = None
         if stated:
             decided: Dict[str, Any] = {"cpt_list": [c for c in stated if not is_hcpcs(c)],
                                        "hcpcs_list": [c for c in stated if is_hcpcs(c)]}
@@ -835,6 +836,7 @@ class Runner:
                 proposal = yield (
                     proposal_prompt, config.max_new_tokens("propose", proposal_prompt))
                 record["latency_ms"]["propose"] = proposal.latency_ms
+                proposal_text = proposal.text
                 if proposal.error:
                     record["errors"].append("propose: " + proposal.error)
                 named = safe_parse(proposal.text)
@@ -977,6 +979,7 @@ class Runner:
             record["ner_counts"][field_name] = [len(predicted_set), len(truth_set),
                                                 len(predicted_set & truth_set)]
         record["raw"] = {"intent": intent_completion.text, "extract": extraction.text,
+                         "propose": proposal_text,
                          "decide": None if stated else decision.text, "answer": answer.text}
         return record
 

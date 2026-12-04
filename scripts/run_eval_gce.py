@@ -239,6 +239,12 @@ def main() -> None:
                          capture_output=True, text=True).stdout.strip()
     if not gpu:
         raise SystemExit("no GPU visible (nvidia-smi printed nothing)")
+    # MedGemma 2 reasons in plain text before its JSON even with thinking off; the
+    # default budgets cut its decide and propose outputs off mid-thought.
+    if "medgemma-2" in args.model.lower():
+        os.environ.setdefault("PT_MAX_NEW_TOKENS_DECIDE", "4096")
+        os.environ.setdefault("PT_MAX_NEW_TOKENS_PROPOSE", "2048")
+
     # MedGemma is gated; Gemma 4 (apache-2.0) downloads without a token.
     if "medgemma" in args.model.lower() and not any(
             os.getenv(n) for n in ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN")):
