@@ -177,3 +177,39 @@ def test_extract_codes_handles_every_code_shape():
 
 def test_extract_codes_dedupes_and_keeps_order():
     assert router.extract_codes("45378 then 77065 then 45378") == ["45378", "77065"]
+
+
+def test_stated_codes_need_a_keyword_unless_hcpcs_shaped():
+    assert router.stated_codes("give me the price of cpt 45378 at upmc presby?") == ["45378"]
+    assert router.stated_codes("HCPCS code G0121 and CPT 0791T") == ["G0121", "0791T"]
+    assert router.stated_codes("J1815 insulin") == ["J1815"]
+    assert router.stated_codes("colonoscopy near 15213") == []
+
+
+def test_stated_codes_read_a_list_copied_off_a_bill():
+    for query in (
+        "price of CPT 45378, 45380, 88305 at UPMC Presby",
+        "CPT codes 45378, 45380 and 88305 at UPMC Presby",
+        "CPT: 45378 / 45380 / 88305",
+        "codes: 45378, 45380, 88305",
+        "45378 45380 88305 at UPMC Presby",
+    ):
+        assert router.stated_codes(query) == ["45378", "45380", "88305"], query
+
+
+def test_stated_codes_strip_modifiers():
+    assert router.stated_codes("CPT 45378-59, 45380-PT, 00812") == ["45378", "45380", "00812"]
+
+
+def test_a_lone_zip_code_is_not_a_stated_code_even_beside_one():
+    assert router.stated_codes("CPT 45378 at UPMC 15213") == ["45378"]
+    assert router.stated_codes("colonoscopy near 15213 for $12345") == []
+
+
+def test_codes_with_a_named_facility_route_to_price():
+    intent = router.classify(
+        "45378, 45380 at UPMC Presbyterian",
+        entities={"hospital": ["UPMC Presbyterian"]},
+    )
+
+    assert intent.tool == router.PRICE

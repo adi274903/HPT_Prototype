@@ -67,6 +67,7 @@ from .prompts import (
     build_decision_prompt,
     build_intent_prompt,
 )
+from . import router
 from .vocabulary import resolve_to_vocabulary
 
 FIELD_ORDER = ("medical", "hospital", "insurer", "medication")
@@ -102,13 +103,6 @@ def safe_parse(text: str) -> Dict[str, Any]:
         return {}
 INTENT_LABELS = ("price", "lookup", "explain")
 AMOUNT_RX = re.compile(r"\$\s?([0-9][0-9,]*(?:\.[0-9]{1,2})?)")
-# "CPT 27134", "HCPCS G0121", "CPT code 0791T", "code J1815": a code the user typed, not
-# one to guess. A bare five-digit number needs the keyword (it could be a zip code)...
-STATED_CODE_RX = re.compile(
-    r"\b(?:(?:CPT|HCPCS)(?:\s+code)?|code)\s*#?:?\s*([0-9]{4}[0-9A-Z]|[A-Z][0-9]{4})\b",
-    re.IGNORECASE)
-# ...a HCPCS Level II code does not: letter A-V plus four digits ("J1815 insulin").
-BARE_HCPCS_RX = re.compile(r"\b([A-V][0-9]{4})\b")
 CODE_RX = re.compile(r"[0-9]{4}[0-9A-Z]|[A-Z][0-9]{4}")  # CPT (incl. Cat II/III) or HCPCS
 TOLERANCE = 0.005  # half a cent: "equal to the cent", not "close enough"
 ROW_STRATA = (("1", lambda n: n == 1), ("2-4", lambda n: 2 <= n <= 4),
@@ -185,8 +179,8 @@ def parse_intent(text: str) -> str:
 
 
 def stated_codes(text: str) -> Set[str]:
-    text = text or ""
-    return {code.upper() for code in STATED_CODE_RX.findall(text)} | set(BARE_HCPCS_RX.findall(text))
+    """The live pipeline's rule (router.stated_codes), so the eval measures the app."""
+    return set(router.stated_codes(text))
 
 
 def is_hcpcs(code: str) -> bool:
@@ -754,11 +748,14 @@ class Runner:
         # Stated-code fast path: a code the user typed is the decision, and the model is
         # not asked. In the A0 run (code only, 60 questions) the retriever found 0 of the
         # stated codes and the model, facing junk candidates, returned "none", 01999 or
-        # nothing for 8. Each code is checked in the price DB before it reaches SQL:
-        #   priced somewhere in the file           -> route "stated_code"
-        #   a real code (catalog) priced nowhere    -> route "stated_code_unpriced": no
+        # nothing for 8. Same rule as HealthcarePricingPipeline: each code is checked in
+        # the code index (the catalog) and every code it holds goes straight to SQL;
+        # one it does not hold (a typo, a retired code) is dropped. The price DB check
+        # only labels the route, it does not decide it:
+        #   in the index, priced somewhere          -> route "stated_code"
+        #   in the index, priced nowhere            -> route "stated_code_unpriced": no
         #     model substitute, so the answer says there is no published price
-        #   neither (a typo, a retired code)        -> route "model"
+        #   no stated code in the index             -> route "model"
         typed = sorted(stated_codes(query))
         asked = {name.lower() for name in hospitals}
         coverage = {code: self.pricer.code_hospitals(code) for code in typed}
@@ -766,12 +763,11 @@ class Runner:
             code: {"hospitals_pricing": len(covered),
                    "at_asked_hospital": bool(asked & covered) if asked else None}
             for code, covered in coverage.items()}
-        priced = [code for code in typed if coverage[code]]
-        unpriced = [code for code in typed if not coverage[code]
-                    and (self.known_codes is None or code in self.known_codes)]
-        stated = priced or unpriced
-        record["route"] = ("stated_code" if priced else
-                           "stated_code_unpriced" if unpriced else "model")
+        stated = [code for code in typed
+                  if self.known_codes is None or code in self.known_codes]
+        record["route"] = ("model" if not stated else
+                           "stated_code" if any(coverage[code] for code in stated) else
+                           "stated_code_unpriced")
         if stated:
             decided: Dict[str, Any] = {"cpt_list": [c for c in stated if not is_hcpcs(c)],
                                        "hcpcs_list": [c for c in stated if is_hcpcs(c)]}
@@ -815,10 +811,28 @@ class Runner:
         record["cash_pred"] = sorted({float(row["cash"]) for row in rows if row["cash"] is not None})
 
         # 6. answer -----------------------------------------------------------
-        answer_input = {"price_summary": answer_rows(rows[:10]),
+        # Up to 10 rows per code: with one code this is rows[:10] as before; with a list
+        # (a bill), every code reaches the answer instead of the first filling the cap.
+        def _row_codes(row: Mapping[str, Any]) -> Set[str]:
+            return {str(row.get(key) or "").strip().upper() for key in ("cpt", "hcpcs")}
+
+        code_rows = {code: [row for row in rows if code in _row_codes(row)]
+                     for code in predicted_codes}
+        if len(predicted_codes) >= 2:
+            shown: List[Mapping[str, Any]] = []
+            for code in predicted_codes:
+                shown.extend(row for row in code_rows[code][:10] if row not in shown)
+        else:
+            shown = list(rows[:10])
+        answer_input = {"price_summary": answer_rows(shown),
+                        "code_counts": {code: len(found) for code, found in code_rows.items()},
                         "filters_used": {"codes": predicted_codes,
                                          "hospitals": hospitals, "insurers": insurers}}
-        answer_prompt = build_answer_prompt(query, {"cpt_list": predicted_codes}, answer_input)
+        answer_output: Dict[str, Any] = {"cpt_list": predicted_codes}
+        if stated:
+            answer_output.update(source="question",
+                                 not_in_index=[code for code in typed if code not in stated])
+        answer_prompt = build_answer_prompt(query, answer_output, answer_input)
         answer = yield (
             answer_prompt, config.max_new_tokens("answer", answer_prompt))
         record["latency_ms"]["answer"] = answer.latency_ms

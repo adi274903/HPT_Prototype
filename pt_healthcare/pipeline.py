@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 
 import pandas as pd
 
-from . import config
+from . import config, router
 from .parsing import split_reasoning
 from .pricing import sql_answer
 from .utils import clean_list
@@ -33,6 +33,10 @@ DisplayHook = Callable[[pd.DataFrame], None]
 
 def _default_display(df: pd.DataFrame) -> None:
     print(df.head(10).to_string())
+
+
+def _no_candidates() -> pd.DataFrame:
+    return pd.DataFrame(columns=["rank", "score", "code", "text"])
 
 
 class HealthcarePricingPipeline:
@@ -72,6 +76,33 @@ class HealthcarePricingPipeline:
         if self._payers is None:
             self._payers = column_vocabulary(self.mrf_data, "payer_name")
         return self._payers
+
+    # ------------------------------------------------------------------
+    def _lookup_stated(self, codes: List[str]):
+        """Exact-match stated codes in the index, split by family.
+
+        Returns (cpt_found, hcpcs_found, unknown, (cpt_seconds, hcpcs_seconds)).
+        The shape of a code decides its family: a letter first is HCPCS Level II,
+        anything else (including Category II/III, e.g. 0791T) is CPT.
+        """
+        found = []
+        seconds = []
+
+        for family_codes, lookup in (
+            ([c for c in codes if not router.is_hcpcs(c)], self.retriever.lookup_cpt),
+            ([c for c in codes if router.is_hcpcs(c)], self.retriever.lookup_hcpcs),
+        ):
+            t0 = time.perf_counter()
+            frame = lookup(family_codes) if family_codes else _no_candidates()
+            seconds.append(time.perf_counter() - t0)
+
+            valid = frame[frame["text"].astype(str).str.strip() != ""]
+            found.append(valid.reset_index(drop=True))
+
+        known = set(found[0]["code"]) | set(found[1]["code"])
+        unknown = [code for code in codes if code not in known]
+
+        return found[0], found[1], unknown, (seconds[0], seconds[1])
 
     # ------------------------------------------------------------------
     def _speed(self) -> str:
@@ -152,58 +183,123 @@ class HealthcarePricingPipeline:
         log(f"Medications: {categorized['medication']}")
 
         # ---------------------------------------------------------
-        # 2. Retrieve CPT
+        # Stated-code fast path
         # ---------------------------------------------------------
-        log("\n" + "=" * 80)
-        log("STEP 2/7 — Retrieving CPT candidates from Qdrant")
+        # A code the user typed ("price of CPT 45378 at UPMC Presby") is checked
+        # against the CPT/HCPCS index by exact match. Valid codes go straight to
+        # the price lookup: steps 2-4 would only embed "cpt 45378", which carries
+        # no meaning for MedTE, and then reject the user's own code when the
+        # search missed it. A code the index does not hold (a typo, a retired
+        # code) is dropped; if none is valid, the normal path runs.
+        typed = router.stated_codes(user_query)
+        stated_cpt = stated_hcpcs = _no_candidates()
+        unknown: List[str] = []
+        lookup_seconds = (0.0, 0.0)
 
-        t0 = time.perf_counter()
+        if typed:
+            stated_cpt, stated_hcpcs, unknown, lookup_seconds = self._lookup_stated(typed)
 
-        cpt_candidates = self.retriever.retrieve_cpt(categorized, top_k=self.top_k)
+        route = "model" if stated_cpt.empty and stated_hcpcs.empty else "stated_code"
 
-        log(f"CPT retrieval completed in {time.perf_counter() - t0:.2f}s")
-        show_df(cpt_candidates, "Top CPT candidates:")
+        if typed and route == "model":
+            log(f"\nStated codes not in the code index: {unknown} — selecting codes by retrieval")
 
-        # ---------------------------------------------------------
-        # 3. Retrieve HCPCS
-        # ---------------------------------------------------------
-        log("\n" + "=" * 80)
-        log("STEP 3/7 — Retrieving HCPCS candidates from Qdrant")
+        if route == "stated_code":
+            # Same STEP and timing lines as the normal path: the UI parses them.
+            log("\n" + "=" * 80)
+            log("STEP 2/7 — Checking stated CPT codes in the code index (retrieval skipped)")
 
-        t0 = time.perf_counter()
+            cpt_candidates = stated_cpt
 
-        hcpcs_candidates = self.retriever.retrieve_hcpcs(categorized, top_k=self.top_k)
+            log(f"CPT retrieval completed in {lookup_seconds[0]:.2f}s")
+            show_df(cpt_candidates, "Stated CPT codes found in the index:")
 
-        log(f"HCPCS retrieval completed in {time.perf_counter() - t0:.2f}s")
-        show_df(hcpcs_candidates, "Top HCPCS candidates:")
+            log("\n" + "=" * 80)
+            log("STEP 3/7 — Checking stated HCPCS codes in the code index (retrieval skipped)")
 
-        # ---------------------------------------------------------
-        # 4. Code decision
-        # ---------------------------------------------------------
-        log("\n" + "=" * 80)
-        log("STEP 4/7 — Asking decision model to select relevant candidate codes")
+            hcpcs_candidates = stated_hcpcs
 
-        decision_context: Mapping[str, Any] = {
-            **categorized,
-            "cpt_candidates": cpt_candidates.to_dict(orient="records"),
-            "hcpcs_candidates": hcpcs_candidates.to_dict(orient="records"),
-        }
+            log(f"HCPCS retrieval completed in {lookup_seconds[1]:.2f}s")
+            show_df(hcpcs_candidates, "Stated HCPCS codes found in the index:")
 
-        t0 = time.perf_counter()
+            if unknown:
+                log(f"Stated codes not in the code index, dropped: {unknown}")
 
-        raw_output = self.engine.decide(
-            categorization=decision_context,
-            user_query=user_query,
-        )
+            log("\n" + "=" * 80)
+            log("STEP 4/7 — Using the codes stated in the question (decision model skipped)")
 
-        log("\nRaw decision-model output:")
-        log(repr(raw_output))
+            cpt_list = cpt_candidates["code"].tolist()
+            hcpcs_list = hcpcs_candidates["code"].tolist()
+            output = {
+                "use_codes": (
+                    "both" if cpt_list and hcpcs_list else "cpt" if cpt_list else "hcpcs"
+                ),
+                "cpt_list": cpt_list,
+                "hcpcs_list": hcpcs_list,
+                # The answer step reports every code the user gave, including
+                # the ones it could not look up, instead of silently pricing a subset.
+                "source": "question",
+                "not_in_index": unknown,
+            }
 
-        output = parse_json_output(raw_output)
+            log("\nDecision completed in 0.00s")
+            log("Unvalidated decision:")
+            log(str(output))
 
-        log(f"\nDecision completed in {time.perf_counter() - t0:.2f}s{self._speed()}")
-        log("Unvalidated decision:")
-        log(str(output))
+        else:
+            # ---------------------------------------------------------
+            # 2. Retrieve CPT
+            # ---------------------------------------------------------
+            log("\n" + "=" * 80)
+            log("STEP 2/7 — Retrieving CPT candidates from Qdrant")
+
+            t0 = time.perf_counter()
+
+            cpt_candidates = self.retriever.retrieve_cpt(categorized, top_k=self.top_k)
+
+            log(f"CPT retrieval completed in {time.perf_counter() - t0:.2f}s")
+            show_df(cpt_candidates, "Top CPT candidates:")
+
+            # ---------------------------------------------------------
+            # 3. Retrieve HCPCS
+            # ---------------------------------------------------------
+            log("\n" + "=" * 80)
+            log("STEP 3/7 — Retrieving HCPCS candidates from Qdrant")
+
+            t0 = time.perf_counter()
+
+            hcpcs_candidates = self.retriever.retrieve_hcpcs(categorized, top_k=self.top_k)
+
+            log(f"HCPCS retrieval completed in {time.perf_counter() - t0:.2f}s")
+            show_df(hcpcs_candidates, "Top HCPCS candidates:")
+
+            # ---------------------------------------------------------
+            # 4. Code decision
+            # ---------------------------------------------------------
+            log("\n" + "=" * 80)
+            log("STEP 4/7 — Asking decision model to select relevant candidate codes")
+
+            decision_context: Mapping[str, Any] = {
+                **categorized,
+                "cpt_candidates": cpt_candidates.to_dict(orient="records"),
+                "hcpcs_candidates": hcpcs_candidates.to_dict(orient="records"),
+            }
+
+            t0 = time.perf_counter()
+
+            raw_output = self.engine.decide(
+                categorization=decision_context,
+                user_query=user_query,
+            )
+
+            log("\nRaw decision-model output:")
+            log(repr(raw_output))
+
+            output = parse_json_output(raw_output)
+
+            log(f"\nDecision completed in {time.perf_counter() - t0:.2f}s{self._speed()}")
+            log("Unvalidated decision:")
+            log(str(output))
 
         # ---------------------------------------------------------
         # 5. Validate codes
@@ -357,6 +453,7 @@ class HealthcarePricingPipeline:
                     },
                 },
                 "answer": answer,
+                "route": route,
                 "total_seconds": total_time,
                 "stopped": "nothing_to_filter",
             }
@@ -443,6 +540,9 @@ class HealthcarePricingPipeline:
             "code_plausible": code_plausible,
             "answer": answer,
             "reasoning": reasoning,
+            # "stated_code" when the question's own codes were priced, "model"
+            # when retrieval and the decision model chose them.
+            "route": route,
             "total_seconds": total_time,
         }
 

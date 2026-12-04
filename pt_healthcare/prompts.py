@@ -220,8 +220,13 @@ def build_answer_context(
                 if text and text not in chosen:
                     chosen.append(text)
 
+    stated = isinstance(output, Mapping) and output.get("source") == "question"
     if chosen:
-        lines.append("Codes under consideration: " + ", ".join(chosen[:max_candidates]))
+        # A bill can list more codes than the candidate cap; the user's own are all kept.
+        shown = chosen if stated else chosen[:max_candidates]
+        label = "Codes the user gave, found in the code index: " if stated \
+            else "Codes under consideration: "
+        lines.append(label + ", ".join(shown))
 
     if plausible and plausible.get("match_count") is not None:
         lines.append(f"Rows matched before the display cap: {plausible['match_count']}")
@@ -230,9 +235,46 @@ def build_answer_context(
     if not rows:
         rows = _records(output.get("matches") if isinstance(output, Mapping) else None)
 
-    priced = [row for row in rows if row.get("standard_charge|negotiated_dollar")]
-    unpriced = [row for row in rows if not row.get("standard_charge|negotiated_dollar")]
-    selected = (priced + unpriced)[:max_rows]
+    def priced_first(group: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        return ([row for row in group if row.get("standard_charge|negotiated_dollar")]
+                + [row for row in group if not row.get("standard_charge|negotiated_dollar")])
+
+    not_in_index = []
+    if isinstance(output, Mapping):
+        not_in_index = [str(code) for code in output.get("not_in_index") or []]
+
+    if len(chosen) >= 2:
+        # Several codes, e.g. copied off a bill. The first code's rows would fill
+        # every slot, so the others would never reach the answer: say how many
+        # rows each code matched (none is an answer too), then share the slots.
+        counts = plausible.get("code_counts") if plausible else None
+        groups: Dict[str, List[Dict[str, Any]]] = {code: [] for code in chosen}
+        for row in rows:
+            for code in chosen:
+                if code.upper() in {str(row.get("CPT") or "").strip().upper(),
+                                    str(row.get("HCPCS") or "").strip().upper()}:
+                    groups[code].append(row)
+                    break
+
+        lines.append("Rows per code:")
+        for code in chosen:
+            count = counts.get(code, len(groups[code])) if isinstance(counts, Mapping) \
+                else len(groups[code])
+            lines.append(f"- {code}: {count} rows" if count else
+                         f"- {code}: no published price rows for the hospital and plan asked about")
+
+        queues = [priced_first(groups[code]) for code in chosen]
+        selected = []
+        while len(selected) < max_rows and any(queues):
+            for queue in queues:
+                if queue and len(selected) < max_rows:
+                    selected.append(queue.pop(0))
+    else:
+        selected = priced_first(rows)[:max_rows]
+
+    if not_in_index:
+        lines.append("Codes from the question that are not in the code index (no price was "
+                     "looked up): " + ", ".join(not_in_index))
 
     if not selected:
         lines.append("No priced rows matched for this query.")
@@ -260,9 +302,23 @@ def build_answer_prompt(user_query: str, output: Any, code_plausible: Any) -> st
     CLI, eval — pays the same small prompt.
     """
     context = build_answer_context(output, code_plausible)
-    return f"""You are a helpful healthcare navigation assistant.
 
-    Answer the user's question using the original question, extracted entities, and
+    if isinstance(output, Mapping) and output.get("source") == "question":
+        # The user gave the codes (often copied off a bill): they are not ours to
+        # doubt, and every one of them needs an answer.
+        framing = """Answer the user's question using the billing codes they gave and the
+    published price rows below.
+
+    The codes come from the user, not from a search. The prices are published
+    standard charges, not coverage guarantees, price quotes, or medical advice.
+
+    Rules:
+    - Answer for every code the user gave, one by one: its published price, or that
+      no published price was found for it, or that it is not in the code index.
+    - Only add codes together if every code has a price for the same hospital and
+      plan; show which prices you added."""
+    else:
+        framing = """Answer the user's question using the original question, extracted entities, and
     entity-linked plausible code candidates below.
 
     The codes are candidates only. They are not confirmed billing codes, coverage
@@ -270,7 +326,11 @@ def build_answer_prompt(user_query: str, output: Any, code_plausible: Any) -> st
 
     Rules:
     - Mention each code only with its linked medical entity.
-    - Never imply an unconfirmed code is final.
+    - Never imply an unconfirmed code is final."""
+
+    return f"""You are a helpful healthcare navigation assistant.
+
+    {framing}
     - Do not estimate a specific cost unless one is explicitly provided.
     - Explain that final billing depends on documentation and services actually performed.
     - For price or coverage questions, recommend confirming with the provider's billing

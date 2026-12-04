@@ -100,6 +100,31 @@ _CODE_PATTERNS = (
 )
 
 
+# Codes the user *stated*, strict enough to bypass retrieval. Patients copy them
+# off a bill, so they come as lists: "CPT 45378, 45380, 88305",
+# "CPT codes 45378 and 45380", "codes: 45378 / 88305", "45378-59" (a modifier).
+_CODE = r"(?:[0-9]{4}[0-9A-Z]|[A-Z][0-9]{4})"
+_MODIFIER = r"(?:-[0-9A-Z]{2})*"
+_SEPARATOR = r"\s*(?:[,/;&+]|\band\b|\bor\b)?\s*"
+
+# A keyword, then every code in the run that follows it.
+STATED_LIST_RX = re.compile(
+    rf"\b(?:(?:CPT|HCPCS)(?:\s+codes?)?|codes?)\s*#?:?\s*"
+    rf"({_CODE}{_MODIFIER}(?:{_SEPARATOR}{_CODE}{_MODIFIER})*)\b",
+    re.IGNORECASE,
+)
+_CODE_IN_LIST_RX = re.compile(rf"\b({_CODE})\b", re.IGNORECASE)
+
+# A HCPCS Level II code needs no keyword: letter A-V plus four digits is
+# distinctive ("J1815 insulin").
+BARE_HCPCS_RX = re.compile(r"\b([A-V][0-9]{4})\b")
+
+# A bare CPT-shaped number does need one, since it could be a zip code
+# ("UPMC 15213")... unless two or more appear: a zip code does not come in a list
+# of codes. Not after "$" or ".", so "$12345" and "1.50000" are not codes.
+_BARE_CPT_RX = re.compile(r"(?<![$.])\b([0-9]{4}[0-9A-Z])\b", re.IGNORECASE)
+
+
 @dataclass
 class Intent:
     """Which tool should run, and why."""
@@ -125,6 +150,49 @@ def extract_codes(query: str) -> List[str]:
     return found
 
 
+def stated_codes(query: str) -> List[str]:
+    """Codes the user typed as codes, upper-cased, first-seen order.
+
+    Stricter than :func:`extract_codes`: the price path uses these in place of
+    retrieval, so a lone zip code must not be read as a CPT code. Whatever this
+    returns is still checked against the code index before it is priced.
+    """
+    text = query or ""
+    hits: List[tuple] = []
+    runs: List[tuple] = []
+
+    for run in STATED_LIST_RX.finditer(text):
+        runs.append(run.span(1))
+        for code in _CODE_IN_LIST_RX.finditer(run.group(1)):
+            hits.append((run.start(1) + code.start(), code.group(1)))
+
+    for code in BARE_HCPCS_RX.finditer(text):
+        hits.append((code.start(), code.group(1)))
+
+    # Only numbers outside a keyword's list count towards "two or more", so
+    # "CPT 45378 at UPMC 15213" does not turn the zip code into a list.
+    bare = [
+        code for code in _BARE_CPT_RX.finditer(text)
+        if not any(start <= code.start() < end for start, end in runs)
+    ]
+    if len(bare) >= 2:
+        hits.extend((code.start(), code.group(1)) for code in bare)
+
+    found: List[str] = []
+
+    for _, code in sorted(hits):
+        code = code.upper()
+        if code not in found:
+            found.append(code)
+
+    return found
+
+
+def is_hcpcs(code: str) -> bool:
+    """Letter first is HCPCS Level II; CPT Category II/III codes end in a letter."""
+    return code[:1].isalpha()
+
+
 def has_price_cue(query: str) -> bool:
     """True when the wording can only be a question about money."""
     return bool(_PRICE_RE.search(query or ""))
@@ -140,9 +208,10 @@ def lexical_intent(
 
     1. price wording — explicit, and it wins even when a code is present, so
        "how much does 45378 cost at UPMC" prices rather than defines;
-    2. a bare code — "what is CPT 45378" is a lookup;
-    3. a named facility or payer — naming your hospital or plan is a price
-       signal even without the word "cost";
+    2. a named facility or payer — naming your hospital or plan is a price
+       signal even without the word "cost", and it beats a code: "45378, 45380
+       at UPMC Presby", copied off a bill, asks what those cost there;
+    3. a bare code — "what is CPT 45378" is a lookup;
     4. nothing — the caller decides.
     """
     codes = extract_codes(query)
@@ -150,13 +219,13 @@ def lexical_intent(
     if has_price_cue(query):
         return Intent(PRICE, codes, "price wording in the query")
 
-    if codes:
-        return Intent(LOOKUP, codes, "bare code in the query")
-
     entities = entities or {}
 
     if any(entities.get(key) for key in ("hospital", "insurer")):
         return Intent(PRICE, codes, "names a facility or payer")
+
+    if codes:
+        return Intent(LOOKUP, codes, "bare code in the query")
 
     return None
 

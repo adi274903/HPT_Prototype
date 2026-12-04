@@ -128,3 +128,34 @@ def test_top_k_override():
     retriever.retrieve_cpt({"medical": ["mammogram"]}, top_k=1)
 
     assert client.calls[0]["limit"] == 1
+
+
+class ScrollClient:
+    """Answers a scroll by matching the filter's values against stored payloads."""
+
+    def __init__(self, payloads):
+        self.payloads = payloads
+        self.calls = []
+
+    def scroll(self, collection_name, scroll_filter, limit, with_payload):
+        self.calls.append(collection_name)
+        wanted = {value for cond in scroll_filter.should for value in cond.match.any}
+        points = [FakePoint(1.0, p) for p in self.payloads.get(collection_name, [])
+                  if p["code"] in wanted]
+        return points[:limit], None
+
+
+def test_lookup_returns_a_row_per_code_with_empty_text_when_absent():
+    pytest.importorskip("qdrant_client")
+    client = ScrollClient({CPT_COLLECTION: [
+        {"code": 45378, "text": "Colonoscopy, flexible; diagnostic"},  # stored as int
+        {"code": "76090", "text": "Mammography; unilateral"},
+    ]})
+    retriever = CodeRetriever(FakeModel(), client, top_k=10)
+
+    frame = retriever.lookup_cpt(["45378", "99999"])
+
+    assert client.calls == [CPT_COLLECTION]
+    assert frame["code"].tolist() == ["45378", "99999"]
+    assert frame["text"].tolist() == ["Colonoscopy, flexible; diagnostic", ""]
+    assert frame["score"].tolist() == [1.0, 0.0]

@@ -48,6 +48,24 @@ class FakeRetriever:
         self.calls.append(("hcpcs", dict(categorized), top_k))
         return self._hcpcs
 
+    # Exact lookup: a row per requested code, empty text when the index lacks it.
+    known = {"77065": "Diagnostic mammography, unilateral", "G0206": "Diagnostic mammography"}
+
+    def _exact(self, codes):
+        return pd.DataFrame(
+            [{"rank": i, "score": 1.0 if code in self.known else 0.0, "code": code,
+              "text": self.known.get(code, "")} for i, code in enumerate(codes, start=1)],
+            columns=["rank", "score", "code", "text"],
+        )
+
+    def lookup_cpt(self, codes):
+        self.calls.append(("lookup_cpt", list(codes)))
+        return self._exact(codes)
+
+    def lookup_hcpcs(self, codes):
+        self.calls.append(("lookup_hcpcs", list(codes)))
+        return self._exact(codes)
+
 
 class FakeEngine:
     def __init__(self, categorization, decision):
@@ -122,6 +140,7 @@ def test_pipeline_returns_expected_keys_and_filters_prices():
         "code_plausible",
         "answer",
         "reasoning",
+        "route",
         "total_seconds",
     }
     assert result["output"]["cpt_list"] == ["77065"]
@@ -311,3 +330,84 @@ def test_orchestration_free_function_matches_notebook_api():
     )
 
     assert result["output"]["cpt_list"] == ["77065"]
+
+
+class NoDecideEngine(FakeEngine):
+    def decide(self, categorization, user_query):
+        raise AssertionError("the decision model must not run for a valid stated code")
+
+
+def test_stated_code_skips_retrieval_and_decision_and_reaches_sql():
+    """"price of CPT 77065 at UPMC Presby": checked in the index, then priced directly."""
+    retriever = FakeRetriever(cpt_candidates(), hcpcs_candidates())
+    engine = NoDecideEngine(
+        {"medical": ["cpt 77065"], "hospital": ["UPMC Presby"], "insurer": [], "medication": []},
+        decision=None,
+    )
+    pipeline = HealthcarePricingPipeline(retriever=retriever, engine=engine, mrf_data=make_mrf())
+
+    result = pipeline.run("give me the price of cpt 77065 at upmc presby?", verbose=False)
+
+    assert result["route"] == "stated_code"
+    assert [call[0] for call in retriever.calls] == ["lookup_cpt"]
+    assert result["output"] == {"use_codes": "cpt", "cpt_list": ["77065"], "hcpcs_list": [],
+                                "source": "question", "not_in_index": []}
+    assert result["code_plausible"]["filters_used"]["cpt_codes"] == ["77065"]
+    assert result["code_plausible"]["match_count"] == 1
+
+
+def test_stated_code_missing_from_the_index_falls_back_to_retrieval():
+    pipeline, retriever, _ = make_pipeline(
+        {"use_codes": "cpt", "cpt_list": ["77065"], "hcpcs_list": []}
+    )
+
+    result = pipeline.run("price of cpt 99999 at UPMC Presbyterian", verbose=False)
+
+    assert result["route"] == "model"
+    assert [call[0] for call in retriever.calls] == ["lookup_cpt", "cpt", "hcpcs"]
+    assert result["output"]["cpt_list"] == ["77065"]
+
+
+def test_valid_stated_codes_are_kept_and_unknown_ones_dropped():
+    retriever = FakeRetriever(cpt_candidates(), hcpcs_candidates())
+    engine = NoDecideEngine(
+        {"medical": [], "hospital": [], "insurer": [], "medication": []}, decision=None
+    )
+    pipeline = HealthcarePricingPipeline(retriever=retriever, engine=engine, mrf_data=make_mrf())
+
+    result = pipeline.run("cost of CPT 77065, CPT 12345 and G0206", verbose=False)
+
+    assert result["route"] == "stated_code"
+    assert result["output"]["cpt_list"] == ["77065"]
+    assert result["output"]["hcpcs_list"] == ["G0206"]
+    assert result["output"]["not_in_index"] == ["12345"], "an unknown code is reported, not lost"
+
+
+def test_a_list_of_codes_copied_off_a_bill_is_priced_in_full():
+    retriever = FakeRetriever(cpt_candidates(), hcpcs_candidates())
+    engine = NoDecideEngine(
+        {"medical": [], "hospital": ["UPMC Presbyterian"], "insurer": [], "medication": []},
+        decision=None,
+    )
+    pipeline = HealthcarePricingPipeline(retriever=retriever, engine=engine, mrf_data=make_mrf())
+
+    result = pipeline.run("CPT codes 77065 and 12345, G0206 at UPMC Presbyterian", verbose=False)
+
+    assert result["route"] == "stated_code"
+    assert result["code_plausible"]["filters_used"]["cpt_codes"] == ["77065"]
+    assert result["code_plausible"]["filters_used"]["hcpcs_codes"] == ["G0206"]
+    _, output, _ = engine.answer_args
+    assert output["source"] == "question"
+    assert output["not_in_index"] == ["12345"]
+
+
+def test_a_bare_five_digit_number_is_not_a_stated_code():
+    """A zip code must not bypass retrieval."""
+    pipeline, retriever, _ = make_pipeline(
+        {"use_codes": "cpt", "cpt_list": ["77065"], "hcpcs_list": []}
+    )
+
+    result = pipeline.run("mammogram cost near 15213", verbose=False)
+
+    assert result["route"] == "model"
+    assert not any(call[0].startswith("lookup") for call in retriever.calls)

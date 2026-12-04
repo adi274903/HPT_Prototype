@@ -7,7 +7,7 @@ injection (which also makes it testable without a GPU or a real store).
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Optional
+from typing import Any, Dict, Mapping, Optional, Sequence
 
 import pandas as pd
 
@@ -88,6 +88,65 @@ class CodeRetriever:
                 for rank, hit in enumerate(hits, start=1)
             ]
         )
+
+    # ------------------------------------------------------------------
+    def lookup_codes(self, codes: Sequence[str], collection_name: str) -> pd.DataFrame:
+        """Fetch codes by exact payload match: one row per requested code.
+
+        A payload filter, not a vector search, so a code returns its own
+        descriptor rather than its nearest neighbours. A code the collection does
+        not hold comes back with empty ``text`` and score 0.
+        """
+        wanted = list(dict.fromkeys(str(code).strip().upper() for code in codes if code))
+
+        if not wanted:
+            return _empty_candidates()
+
+        from qdrant_client import models
+
+        # The payload may store a numeric CPT code as an int, so match both forms.
+        conditions = [
+            models.FieldCondition(key="code", match=models.MatchAny(any=wanted)),
+        ]
+        numeric = [int(code) for code in wanted if code.isdigit()]
+
+        if numeric:
+            conditions.append(
+                models.FieldCondition(key="code", match=models.MatchAny(any=numeric))
+            )
+
+        points, _ = self.client.scroll(
+            collection_name=collection_name,
+            scroll_filter=models.Filter(should=conditions),
+            limit=len(wanted) * 4,
+            with_payload=True,
+        )
+
+        texts: Dict[str, str] = {}
+
+        for point in points:
+            payload = point.payload or {}
+            code = str(payload.get("code", "")).strip().upper()
+            texts.setdefault(code, str(payload.get("text", "")).strip())
+
+        return pd.DataFrame(
+            [
+                {
+                    "rank": rank,
+                    "score": 1.0 if texts.get(code) else 0.0,
+                    "code": code,
+                    "text": texts.get(code, ""),
+                }
+                for rank, code in enumerate(wanted, start=1)
+            ],
+            columns=_EMPTY_COLUMNS,
+        )
+
+    def lookup_cpt(self, codes: Sequence[str]) -> pd.DataFrame:
+        return self.lookup_codes(codes, config.cpt_collection())
+
+    def lookup_hcpcs(self, codes: Sequence[str]) -> pd.DataFrame:
+        return self.lookup_codes(codes, config.hcpcs_collection())
 
     # ------------------------------------------------------------------
     def retrieve_cpt(self, categorized: Mapping[str, Any], top_k: Optional[int] = None) -> pd.DataFrame:

@@ -664,6 +664,67 @@ def test_a_stated_code_outside_the_catalog_goes_to_the_model(tmp_path):
     assert client.calls == 4
 
 
+def test_a_priced_code_outside_the_index_goes_to_the_model(tmp_path, monkeypatch):
+    """Same rule as the live pipeline: the code index decides, not the price DB."""
+    from pt_healthcare import eval_runner
+
+    # 77065 is priced in the tiny DB, but this index does not hold it.
+    monkeypatch.setattr(eval_runner, "resolve_catalog",
+                        lambda *args, **kwargs: {"CPT": {"76090": "Mammography; unilateral"},
+                                                 "HCPCS": {}})
+    dataset = _one_case(tmp_path)
+    case = json.loads((dataset / "pt_eval_v2.jsonl").read_text())
+    case["eval_query"] = "What's the negotiated rate for CPT 77065 at UPMC Presbyterian?"
+    (dataset / "pt_eval_v2.jsonl").write_text(json.dumps(case) + "\n")
+    out = tmp_path / "run.jsonl"
+    client = StubClient("")
+    eval_runner.evaluate(dataset, db=_tiny_db(tmp_path / "tiny.duckdb"), client=client, out=out,
+                         report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert record["stated_check"]["77065"]["hospitals_pricing"] == 1
+    assert record["route"] == "model"
+    assert client.calls == 4
+
+
+def test_every_stated_code_in_the_index_reaches_sql(tmp_path):
+    """A priced and an unpriced code in one question: both go to SQL, as live."""
+    from pt_healthcare.eval_runner import evaluate
+
+    dataset = _one_case(tmp_path)
+    case = json.loads((dataset / "pt_eval_v2.jsonl").read_text())
+    case["eval_query"] = "Price of CPT 77065 and J1815 at UPMC Presbyterian?"
+    (dataset / "pt_eval_v2.jsonl").write_text(json.dumps(case) + "\n")
+    out = tmp_path / "run.jsonl"
+    evaluate(dataset, db=_tiny_db(tmp_path / "tiny.duckdb"), client=StubClient(""), out=out,
+             report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert record["route"] == "stated_code"
+    assert record["codes_pred"] == ["77065", "J1815"]
+
+
+def test_a_code_list_reports_the_code_the_index_lacks(tmp_path):
+    from pt_healthcare.eval_runner import evaluate
+
+    seen = []
+
+    class Watch(StubClient):
+        def complete(self, prompt, max_tokens=None):
+            seen.append(prompt)
+            return super().complete(prompt, max_tokens)
+
+    dataset = _one_case(tmp_path)
+    case = json.loads((dataset / "pt_eval_v2.jsonl").read_text())
+    case["eval_query"] = "CPT codes 77065, 99999 at UPMC Presbyterian with UPMC Health Plan"
+    (dataset / "pt_eval_v2.jsonl").write_text(json.dumps(case) + "\n")
+    out = tmp_path / "run.jsonl"
+    evaluate(dataset, db=_tiny_db(tmp_path / "tiny.duckdb"), client=Watch(""), out=out,
+             report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert record["route"] == "stated_code"
+    assert record["codes_pred"] == ["77065"]
+    assert "not in the code index (no price was looked up): 99999" in seen[-1]
+
+
 def test_a_code_written_with_its_cpt_prefix_is_kept(tmp_path):
     from pt_healthcare.eval_runner import evaluate
 

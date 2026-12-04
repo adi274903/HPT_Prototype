@@ -164,7 +164,7 @@ class FakePipeline:
     def __init__(self):
         self.calls = []
 
-    def run(self, query, stream=None):
+    def run(self, query):
         self.calls.append(query)
 
         return {

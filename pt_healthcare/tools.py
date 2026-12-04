@@ -76,9 +76,10 @@ class PriceTool(Tool):
         intent: router.Intent,
         stream: ev.EventStream,
     ) -> ToolResult:
-        # The pipeline emits its own per-stage events when handed the stream, so
-        # each of the 7 steps fills its block as it produces data.
-        result = self.pipeline.run(query, stream=stream)
+        # The pipeline takes no stream: its 7 steps report through log lines,
+        # which the UI parses. It also finds codes the question states itself
+        # (stricter than intent.codes, which would read a zip code as CPT).
+        result = self.pipeline.run(query)
 
         answer = ""
         if isinstance(result, dict):

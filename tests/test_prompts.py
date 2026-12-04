@@ -265,3 +265,37 @@ def test_the_answer_prompt_sends_a_few_rows_not_the_whole_dump():
     assert len(prompt) < 3000, len(prompt)
     assert "negotiated $100.00" in prompt
     assert prompt.count("row r") == 12
+
+
+def test_several_codes_each_reach_the_answer_and_none_is_lost():
+    """A bill lists several codes; the first must not fill every row slot."""
+    import pandas as pd
+
+    rows = pd.DataFrame(
+        [{"row_id": f"a{i}", "CPT": "45378", "standard_charge|negotiated_dollar": 900.0}
+         for i in range(30)]
+        + [{"row_id": f"b{i}", "CPT": "88305", "standard_charge|negotiated_dollar": 80.0}
+           for i in range(3)]
+    )
+
+    prompt = build_answer_prompt(
+        "CPT 45378, 88305 and 45380 at UPMC Presby",
+        {"cpt_list": ["45378", "88305", "45380"], "source": "question",
+         "not_in_index": ["99999"]},
+        {"price_summary": rows},
+    )
+
+    assert "- 45378: 30 rows" in prompt
+    assert "- 88305: 3 rows" in prompt
+    assert "- 45380: no published price rows" in prompt
+    assert prompt.count("row b") == 3, "the second code keeps its rows"
+    assert prompt.count("row ") == 12
+    assert "not in the code index (no price was looked up): 99999" in prompt
+    assert "Answer for every code the user gave" in prompt
+    assert "candidates only" not in prompt
+
+
+def test_codes_from_retrieval_keep_the_candidate_framing():
+    prompt = build_answer_prompt("colonoscopy cost?", {"cpt_list": ["45378"]}, {})
+
+    assert "candidates only" in prompt
