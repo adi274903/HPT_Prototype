@@ -24,3 +24,8 @@ New_PT_DB/
 
 # Downloaded tunnel binary
 .cache/
+
+# Service-account keys (scripts/run_eval_gce.py --drive-key)
+*service-account*.json
+sa.json
+*-sa-key*.json
