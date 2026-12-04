@@ -305,14 +305,19 @@ def build_answer_prompt(user_query: str, output: Any, code_plausible: Any) -> st
 
     if isinstance(output, Mapping) and output.get("source") == "question":
         # The user gave the codes (often copied off a bill): they are not ours to
-        # doubt, and every one of them needs an answer.
-        framing = """Answer the user's question using the billing codes they gave and the
-    published price rows below.
+        # doubt, and every one of them needs an answer. The hospital, payer and plan
+        # in the question still pick the row: without that line, the 2026-12-04 A0
+        # run quoted the first (cheapest) row in 12 cases the old prompt got right.
+        framing = """Answer the user's question using the original question, the billing codes
+    the user gave, and the published price rows below.
 
     The codes come from the user, not from a search. The prices are published
     standard charges, not coverage guarantees, price quotes, or medical advice.
 
     Rules:
+    - Match each row to the question: use the row whose hospital, payer and plan are
+      the ones the question names. Do not quote the first row just because it is
+      first. If the question names no plan, give the range across the plans listed.
     - Answer for every code the user gave, one by one: its published price, or that
       no published price was found for it, or that it is not in the code index.
     - Only add codes together if every code has a price for the same hospital and

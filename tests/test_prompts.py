@@ -299,3 +299,16 @@ def test_codes_from_retrieval_keep_the_candidate_framing():
     prompt = build_answer_prompt("colonoscopy cost?", {"cpt_list": ["45378"]}, {})
 
     assert "candidates only" in prompt
+
+
+def test_user_codes_still_match_the_row_to_the_question_plan():
+    """2026-12-04 A0: without this the answer quoted the first (cheapest) row."""
+    prompt = build_answer_prompt(
+        "CPT 70553 at Upmc Bedford, UPMC Health Plan Managed Medicare",
+        {"cpt_list": ["70553"], "source": "question"},
+        {},
+    )
+
+    assert "original question" in prompt
+    assert "hospital, payer and plan" in prompt
+    assert "Do not quote the first row just because it is" in prompt
