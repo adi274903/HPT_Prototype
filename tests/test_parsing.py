@@ -135,3 +135,15 @@ def test_parse_takes_the_last_fenced_block():
     raw = ('<unused94>thought The required JSON format is:\n```json\n{"cpt_list": []}\n```\n'
            'CPT 29881 fits.<unused95>```json\n{"cpt_list": ["29881"]}\n```')
     assert parse_json_output(raw) == {"cpt_list": ["29881"]}
+
+
+def test_gemma4_thought_channel_is_split_like_medgemma():
+    """MedGemma 2 / Gemma 4 wrap thinking in <|channel>thought ... <channel|>."""
+    from pt_healthcare.parsing import parse_json_output, split_reasoning, strip_thought
+
+    raw = "<|channel>thought\nlooking at rows<channel|>The negotiated rate is $282.00."
+    assert split_reasoning(raw) == ("looking at rows", "The negotiated rate is $282.00.")
+    assert strip_thought(raw) == "The negotiated rate is $282.00."
+    assert parse_json_output(
+        '<|channel>thought\n{"cpt_list": []}<channel|>```json\n{"cpt_list": ["45378"]}\n```'
+    ) == {"cpt_list": ["45378"]}

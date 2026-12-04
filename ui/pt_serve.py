@@ -54,8 +54,9 @@ __all__ = ["launch", "serve", "render", "build_static_html", "to_payload", "Serv
 _EMBEDDED_HTML_B64 = ""
 _EMBEDDED_PATIENT_B64 = ""
 
-_THOUGHT_OPEN = re.compile(r"<unused94>", re.IGNORECASE)
-_THOUGHT_CLOSE = re.compile(r"<unused95>", re.IGNORECASE)
+# MedGemma 1.5: <unused94>thought ... <unused95>; Gemma 4 / MedGemma 2: <|channel>thought ... <channel|>
+_THOUGHT_OPEN = re.compile(r"<unused94>|<\|channel>", re.IGNORECASE)
+_THOUGHT_CLOSE = re.compile(r"<unused95>|<channel\|>", re.IGNORECASE)
 
 
 def split_reasoning(raw_output: Any) -> tuple[str, str]:

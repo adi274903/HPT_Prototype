@@ -14,9 +14,13 @@ from . import config
 
 __all__ = ["parse_json_output", "compact_candidates", "split_reasoning"]
 
-_THOUGHT_OPEN = re.compile(r"<unused94>", re.IGNORECASE)
-_THOUGHT_CLOSE = re.compile(r"<unused95>", re.IGNORECASE)
-_ANY_CONTROL = re.compile(r"</?unused\d+>", re.IGNORECASE)
+# MedGemma 1.5 wraps its scratchpad in <unused94>thought ... <unused95>; Gemma 4
+# and MedGemma 2 (built on it) use <|channel>thought ... <channel|> when thinking
+# is switched on. Both are read the same way.
+_THOUGHT_OPEN = re.compile(r"<unused94>|<\|channel>", re.IGNORECASE)
+_THOUGHT_CLOSE = re.compile(r"<unused95>|<channel\|>", re.IGNORECASE)
+_ANY_CONTROL = re.compile(
+    r"</?unused\d+>|<\|channel>|<channel\|>|<\|think\|>|<\|turn>|<turn\|>", re.IGNORECASE)
 
 
 def _tidy(text: str) -> str:
@@ -105,8 +109,8 @@ def parse_json_output(raw_output: Any) -> Dict[str, Any]:
     if not text:
         raise ValueError("Model returned an empty response.")
 
-    # Remove visible special tokens like <unused94>, <unused95>.
-    text = re.sub(r"<unused\d+>", "", text).strip()
+    # Remove visible special tokens like <unused94>, <unused95>, <|channel>.
+    text = _ANY_CONTROL.sub("", text).strip()
 
     # ------------------------------------------------------------
     # First choice: extract content inside ```json ... ``` fences.
