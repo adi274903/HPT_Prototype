@@ -4,7 +4,9 @@
 # Install in a FRESH runtime: vllm replaces Colab's preinstalled torch.
 # >=0.19.1 for Gemma 4 (google/gemma-4-E4B-it)
 vllm>=0.19.1
-duckdb>=1.0
+# >=2.0.1: the reference DuckDB (.cache/mrf_eval.duckdb, 10,305,667 rows) is in storage
+# format v2, which DuckDB 1.x cannot open ("version number 999 ... only 64 to 66")
+duckdb>=2.0.1
 huggingface_hub>=0.24
 python-dotenv>=1.0
 # scripts/run_eval_gce.py: the per-case CSV, and the MRF from Drive via a service account
