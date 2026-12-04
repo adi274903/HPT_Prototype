@@ -18,6 +18,9 @@ Run (A0 only; drop --subtypes for the whole set):
 
     .venv/bin/python scripts/run_eval_gce.py --drive-key ~/sa.json --subtypes A0
 
+Another model: --model google/gemma-4-E4B-it (needs vllm>=0.19.1). Output files
+carry the model name, e.g. eval_run_v4_gemma-4-e4b-it.jsonl.
+
 A stopped spot VM resumes: rerun the same command and the cases already in the
 run file are skipped. --fresh starts over.
 """
@@ -27,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -230,7 +234,9 @@ def main() -> None:
                          capture_output=True, text=True).stdout.strip()
     if not gpu:
         raise SystemExit("no GPU visible (nvidia-smi printed nothing)")
-    if not any(os.getenv(n) for n in ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN")):
+    # MedGemma is gated; Gemma 4 (apache-2.0) downloads without a token.
+    if "medgemma" in args.model.lower() and not any(
+            os.getenv(n) for n in ("HF_TOKEN", "HUGGINGFACE_HUB_TOKEN")):
         raise SystemExit("export HF_TOKEN=... (an account that accepted the MedGemma license)")
     print("gpu:", gpu.splitlines()[0])
 
@@ -271,7 +277,10 @@ def main() -> None:
     from pt_healthcare.eval_runner import evaluate, format_report
 
     subtypes = [s.strip() for s in args.subtypes.split(",") if s.strip()]
-    tag = args.eval_set + (("_" + "_".join(subtypes)) if subtypes else "")
+    # The model is in the name: runs resume from their own file, so a second model
+    # must never pick up (and mix with) another model's finished cases.
+    model_tag = re.sub(r"[^a-z0-9.]+", "-", args.model.split("/")[-1].lower()).strip("-")
+    tag = "_".join([args.eval_set, *subtypes, model_tag])
     run_jsonl = work / f"eval_run_{tag}.jsonl"
     report_json = work / f"eval_report_{tag}.json"
     results_csv = work / f"eval_results_{tag}.csv"

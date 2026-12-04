@@ -2,7 +2,8 @@
 # eval_runner uses a lexical retriever and duckdb pricing, so it needs neither
 # torch/transformers (vllm brings its own pinned torch) nor Qdrant.
 # Install in a FRESH runtime: vllm replaces Colab's preinstalled torch.
-vllm
+# >=0.19.1 for Gemma 4 (google/gemma-4-E4B-it)
+vllm>=0.19.1
 duckdb>=1.0
 huggingface_hub>=0.24
 python-dotenv>=1.0
