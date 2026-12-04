@@ -86,6 +86,25 @@ def strip_thought(raw_output: Any) -> str:
     return _tidy(_ANY_CONTROL.sub("", text))
 
 
+def _last_json_object(text: str) -> Optional[Dict[str, Any]]:
+    """The last complete JSON object in ``text``, or ``None``."""
+    decoder = json.JSONDecoder()
+    found: Optional[Dict[str, Any]] = None
+    position = text.find("{")
+
+    while position != -1:
+        try:
+            value, end = decoder.raw_decode(text, position)
+        except json.JSONDecodeError:
+            position = text.find("{", position + 1)
+            continue
+        if isinstance(value, dict):
+            found = value
+        position = text.find("{", end)
+
+    return found
+
+
 def parse_json_output(raw_output: Any) -> Dict[str, Any]:
     """Extract and parse one JSON object from an LLM response.
 
@@ -167,6 +186,15 @@ def parse_json_output(raw_output: Any) -> Dict[str, Any]:
             return parsed
 
         except json.JSONDecodeError as error:
+            # First-{-to-last-} spans the reasoning when the model thinks in
+            # plain text. MedGemma 2 does that at the decide step: vLLM drops
+            # its <|channel> markers, so the output is "thought\n…" with code
+            # lists and drafts of the JSON, then the answer — sometimes twice
+            # ("}{"). The answer is the last complete object, so take that.
+            last = _last_json_object(text)
+            if last is not None:
+                return last
+
             raise ValueError(
                 "Found JSON-like text but could not parse it.\n\n"
                 f"Extracted candidate:\n{json_text}"

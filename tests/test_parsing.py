@@ -147,3 +147,17 @@ def test_gemma4_thought_channel_is_split_like_medgemma():
     assert parse_json_output(
         '<|channel>thought\n{"cpt_list": []}<channel|>```json\n{"cpt_list": ["45378"]}\n```'
     ) == {"cpt_list": ["45378"]}
+
+
+def test_plain_text_thinking_takes_the_last_json_object():
+    """MedGemma 2 at decide: bare "thought" text with drafts, then the answer twice."""
+    from pt_healthcare.parsing import parse_json_output
+
+    raw = (
+        'thought\nCandidates: {27403, 27347}. Schema is {"use_codes": "...", "cpt_list": []}.\n'
+        'Final JSON structure:\n{\n  "use_codes": "cpt",\n  "cpt_list": ["27347"],\n'
+        '  "hcpcs_list": []\n}{\n  "use_codes": "cpt",\n  "cpt_list": [\n    "27347"\n  ],\n'
+        '  "hcpcs_list": []\n}'
+    )
+
+    assert parse_json_output(raw)["cpt_list"] == ["27347"]
