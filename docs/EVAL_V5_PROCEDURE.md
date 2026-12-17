@@ -50,10 +50,31 @@ differences are listed in §1.
   run 1..5.4M, inside UPMC's 0..10.3M range), and the runner keys rows by this string.
   The build refuses a file that repeats an id or two files that share a hospital_id.
 * **Files with the same `hospital_name` become one hospital** (Fairview Health Services
-  ×2, UMMC ×3, Duke ×2 on 2026-12-17). The runner matches hospitals by name, so it could
+  ×2, UMMC ×3, Duke ×2, Renown South Meadows ×2, UF Health ×2, State University of Iowa ×2
+  on the 178-file snapshot). The runner matches hospitals by name, so it could
   not tell them apart either. `hospitals.hospital_ids` lists the files.
 * The build streams from the parquet, caps duckdb at 3 GB, and writes `<out>.partial`,
   renaming it only on success.
+
+### Coverage
+
+* **UVA Health is excluded** at the user's request (2026-12-17). Its three
+  `va_uva_health__*` files were moved out of `rates/` to `parquet/excluded/uva_health/`,
+  and no v5 case names a UVA hospital. The same rerun converted UIHC Downtown
+  (`ia_uiowa__426004813-1699541870-…`, 8.0M rows), which had been downloaded but not
+  converted. The v5 snapshot is **178 files, 183,744,105 rows, 51 systems, 47 states**
+  (no IL, SD or VA), hash `96bd02ffb34e`. UIHC's two files share the name "State
+  University of Iowa", so they are one hospital with two files and, like the other
+  multi-file hospitals, stay out of A0, A1, B4 and D1.
+* **Price rows are facility rows only.** Hospitals whose files leave `billing_class`
+  blank have no facility rows, so they are missing from `rows_ext` (and from every
+  priced subtype), in whole or in part. On the 178-file snapshot that is 28 of 171 hospitals: every hospital of
+  BJC (3), CHI Nebraska (3), Mass General Brigham (3, incl. MGH), Ochsner (3), OHSU, St. Luke's
+  Idaho (3), Stanford Children's, Stormont Vail (2), UMMC, UMMS (3) and Yale New Haven; and
+  one hospital each of Cleveland Clinic (Avon rehab), Parkview (Goshen), UW Health and
+  VUMC (Clarksville).
+  They still count in `code_hospital` and `descriptions`. This was left as is: about
+  40 of the 51 systems have price rows, which the user judged enough.
 
 ## 3. Sampling seed rows
 
@@ -359,7 +380,14 @@ python3 eval_code_gen/v5_ci.py --set eval_dataset/v5 --records <runner records.j
 python3 eval_code_gen/v5_score.py --set eval_dataset/v5 --no-llm
 python3 eval_code_gen/colab_v5_validate.py --bundle eval_dataset/v5      # then the Colab steps in its docstring
 python3 -m pytest eval_code_gen/tests/test_eval_v5.py -q
+gsutil cp .cache/mrf_eval_v5.duckdb gs://data-517604-kw-exports/hpt_eval/mrf_eval_v5.duckdb
 ```
+
+**The model run (Colab A100).** `notebooks/HPT_eval_colab.ipynb` with `BRANCH = "eval-v5"`
+and `EVAL_SET = "v5"` (the RUN ME cell sets the same two). Cell 2 copies the DB from
+`V5_DB_GCS` and warns if its snapshot hash differs from `pt_eval_v5_snapshot.json`;
+cell 4 stops before the GPU run if the answer-key row ids do not resolve in it; cell 3 stages the set with `build_eval_v5.stage`. No MRF CSV
+is needed on Drive for v5.
 
 ## 11. Known limitations
 

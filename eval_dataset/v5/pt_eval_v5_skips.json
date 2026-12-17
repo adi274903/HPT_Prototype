@@ -1,7 +1,5 @@
 {
-  "A2:ambiguous_pool": 1,
-  "B3:ambiguous_pool": 1,
-  "B4:caps_relaxed": 15,
+  "B4:caps_relaxed": 20,
   "D1:caps_relaxed": 8,
   "D2:auto_insurer_in_file": 0,
   "D2:failed_corpus_check": 12

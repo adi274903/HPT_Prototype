@@ -1,7 +1,7 @@
 {
- "snapshot_sha256": "72139e12a9e517cba22008fa4c3087ed2b168dfe561fdabbf00ba8185c59d1e9",
- "n_files": 180,
- "n_rows": 183215685,
+ "snapshot_sha256": "96bd02ffb34e59a4dfdd6c4fa914c4213d0618ac97f0f7f5ff7b554765459df8",
+ "n_files": 178,
+ "n_rows": 183744105,
  "files": [
   {
    "file": "ak_providence__260115489-st-elias-specialty-hospital-standardcharges.parquet",
@@ -356,6 +356,12 @@
    "bytes": 152855085,
    "sha256": "dbfead9b19efdd3f06c02c871b74ab84803a56e05d46053cacde139dea84f14d",
    "n_rows": 8076080
+  },
+  {
+   "file": "ia_uiowa__426004813-1699541870-state-university-of-iowa-standardcharge.parquet",
+   "bytes": 143542606,
+   "sha256": "f2edd09959efe6419aaedf7d972bcb4812d783fce30ecbaaa5ac7cf07be4e6bd",
+   "n_rows": 7994463
   },
   {
    "file": "id_st_lukes_id__820161600-st-lukes-regional-medical-center-ltd-standardcharg.parquet",
@@ -994,24 +1000,6 @@
    "n_rows": 2030202
   },
   {
-   "file": "va_uva_health__540622371-university-of-virginia-culpeper-medical-center-sta.parquet",
-   "bytes": 36702808,
-   "sha256": "fdb4dd0ab4dbdc2440b6b0182e4c8b88b521d8e46de1b0bcc3bf2db511cbddb9",
-   "n_rows": 2293374
-  },
-  {
-   "file": "va_uva_health__540696355-university-of-virginia-haymarket-medical-center-st.parquet",
-   "bytes": 10661300,
-   "sha256": "d00d0ed28ea2349908f235cb3057bfce37192ffedc6fd528615c2a2a40ab4075",
-   "n_rows": 922491
-  },
-  {
-   "file": "va_uva_health__546001796-university-of-virginia-medical-center-standardchar.parquet",
-   "bytes": 65841939,
-   "sha256": "6966667f94747f6ed726b77bed29670453bf9a9268eeafec8919a2c5f395ecf5",
-   "n_rows": 4250178
-  },
-  {
    "file": "vt_uvm_health__030181058-porter-hospital-inc-standardcharges.parquet",
    "bytes": 3157743,
    "sha256": "d581c18e2d154c3291e7705b6436e8e10f6788c76cc708935e5a6cad0495bd42",
@@ -1262,6 +1250,7 @@
   "STATE OF MISSISSIPPI-UNIVERSITY OF MISSISSIPPI MEDICAL CENTER",
   "St Luke's Regional Medical Center, LTD",
   "Stanford Health Care Tri-Valley",
+  "State University of Iowa",
   "UAMS Health Benton-Bryant",
   "UF Health",
   "Ucsf Medical Center",
@@ -1362,8 +1351,6 @@
   "UM Bowie Health Center": "Bowie",
   "UM Capital Region Medical Center": "Capital Region",
   "University of Florida Health in Jacksonville": "Jacksonville",
-  "University of Virginia Culpeper Medical Center": "Virginia Culpeper",
-  "University of Virginia Haymarket Medical Center": "Virginia Haymarket",
   "Upmc Altoona": "Altoona",
   "Upmc Bedford": "Bedford",
   "Upmc Carlisle": "Carlisle",
