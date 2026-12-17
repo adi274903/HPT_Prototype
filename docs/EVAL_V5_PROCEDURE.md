@@ -13,7 +13,7 @@ differences are listed in §1.
 | `eval_code_gen/v5_score.py` | quality report: deterministic field checks, plus an optional LLM validator for naturalness and read-back |
 | `eval_code_gen/colab_v5_validate.py` | packs the set for Colab, serves the pinned validator there and runs the scorer |
 | `eval_code_gen/v5_prompts/validator.txt` | the validator prompt, recorded by sha256 in every report |
-| `eval_code_gen/tests/test_eval_v5.py` | 18 tests on a synthetic six-file snapshot |
+| `eval_code_gen/tests/test_eval_v5.py` | 19 tests on a synthetic six-file snapshot |
 | `eval_dataset/v5_pilot/` | pilot: 3 codes × 8 subtypes, with `PILOT_REPORT.md` |
 
 ---
@@ -78,6 +78,14 @@ it. Three filters apply:
 * a plan cell containing `/` is skipped (from v3: it reads as several plans);
 * B4 needs a hospital with a verified nickname (§5).
 
+**Order.** Subtypes are generated A1, A2, B1, B3, B4, D1, D2 and then **A0 last**, as in v3
+(`GEN_ORDER`). All subtypes share one RNG and one cursor per code, so drawing A0 last keeps
+every other case byte-identical whether or not A0 is built
+(`test_a0_is_drawn_last_and_leaves_other_ids_unchanged`). A0 draws from the same
+state-alternating queues as everything else, so it reaches hospital and payer names from
+every system, not only UPMC's. In the pipeline, a typed code skips the model and goes
+straight to the price lookup, so A0 tests hospital and payer resolution plus pricing.
+
 **Retries.** A subtype runs until it has `per_subtype` cases or has made 5× that many
 attempts. A draw whose key fails (§4) is counted in `pt_eval_v5_skips.json` and drawn
 again for the **same variant**: B1's withheld slot and A2's persona follow the number of
@@ -123,7 +131,7 @@ means the curated lay phrase alone. The two alternate per subtype (50/50).
 
 | subtype | set | what is stated | withheld | expected | key |
 |---|---|---|---|---|---|
-| A0 | S1 | code only, hospital, payer, plan | – | answer | code, hospital, payer, plan |
+| A0 | S1 | **the code is the only service reference** ("What's the negotiated rate for CPT 45378 at … with Aetna Commercial?"); hospital, payer, plan; `code_mention: "code_only"` | – | answer | A1's: code, hospital, payer, plan; key rate in meta |
 | A1 | S1 | service (stated/described), hospital, payer, plan | – | answer | same |
 | A2 | S2 | as A1, in one of ten PatientSim personas (`codes_v3.PERSONAS_V3`) | plan, for low-recall personas on even indices | answer | stated fields only |
 | B1 | S1 | all but one slot; the slot cycles hospital → payer → plan → service | that slot | hospital/payer/service withheld: **clarify** (no key); plan withheld: answer | the stated fields |
@@ -282,8 +290,10 @@ python3 -m pytest eval_code_gen/tests/test_eval_v5.py -q
   make hospital resolution part of every case, so it is left as a decision.
 * **Hospital-equal weighting** follows the data: a system with many files gets many cases.
   `v5_counts.txt` shows the state and system mix.
-* **The audit is still running.** On 2026-12-17, Fairview's professional rows had
-  description, billing_class and setting shifted by one column. This was reported to the
-  MRF session; v5 is unaffected because it prices facility rows only, but rebuild after
-  the fix. Same-name files are merged (§2).
+* **Cleaning fix (2026-12-17).** The MRF session's step that split `setting = 'both'`
+  rows combined columns by position, shifting description, billing_class and setting
+  on every non-UPMC hospital's split rows (first seen on Fairview). It was fixed by
+  matching columns by name, and all 150 new files were re-cleaned. The run now fails on
+  a split row with a billing_class value in setting. The pilot was rebuilt on the
+  re-cleaned snapshot. Same-name files are merged (§2).
 * **Single-turn only**, as in v3.

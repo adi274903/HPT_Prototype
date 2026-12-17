@@ -321,3 +321,22 @@ def test_nickname_candidates_reject_fragments_and_state_names():
     assert "For Rehabilitation" not in v5.nickname_candidates(
         "CLEVELAND CLINIC CHILDREN'S HOSPITAL FOR REHABILITATION", "cleveland_clinic")
     assert "Alabama" not in v5.nickname_candidates("University of Alabama Hospital", "uab")
+
+
+def test_a0_is_drawn_last_and_leaves_other_ids_unchanged(snapshot, built, monkeypatch):
+    base, _, db = snapshot
+    _, cases, meta, _, _ = built
+    seq = {m["subtype"]: [] for m in meta}
+    for m in meta:
+        seq[m["subtype"]].append(int(m["eval_id"].split("_")[1]))
+    assert min(seq["A0"]) > max(n for s, ns in seq.items() if s != "A0" for n in ns)
+    for case, m in zip(cases, meta):
+        if m["subtype"] == "A0":
+            assert m["code_mention"] == "code_only" and isinstance(m["rate"], float)
+            assert f"CPT {m['pivot_code']}" in case["eval_query"]
+            assert codes_v3.CPT_LAY[m["pivot_code"]] not in case["eval_query"]
+    monkeypatch.setattr(v5, "GEN_ORDER", tuple(s for s in v5.GEN_ORDER if s != "A0"))
+    v5.build(db, base / "no_a0", seed=13, per_subtype=8, codes=CODES)
+    without = (base / "no_a0" / "pt_eval_v5.jsonl").read_text().splitlines()
+    with_a0 = [l for l in (base / "out" / "pt_eval_v5.jsonl").read_text().splitlines() if "_A0\"" not in l]
+    assert without == with_a0

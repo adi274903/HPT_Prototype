@@ -1,7 +1,7 @@
 {
- "snapshot_sha256": "e35d7f165ac7a6e9940251aa5de24dc1859f54f9e3f766b8772634f6b63bbcd4",
- "n_files": 154,
- "n_rows": 120175650,
+ "snapshot_sha256": "72139e12a9e517cba22008fa4c3087ed2b168dfe561fdabbf00ba8185c59d1e9",
+ "n_files": 180,
+ "n_rows": 183215685,
  "files": [
   {
    "file": "ak_providence__260115489-st-elias-specialty-hospital-standardcharges.parquet",
@@ -22,6 +22,12 @@
    "n_rows": 783842
   },
   {
+   "file": "al_uab__63-0578923-saint-vincents-east-standardcharges.parquet",
+   "bytes": 5364380,
+   "sha256": "b7b11df25d1c5e61881c4bcc480ae22faa125de6f13ce414f17d9a324f27189f",
+   "n_rows": 418557
+  },
+  {
    "file": "al_uab__63-6005396-university-of-alabama-hospital-standardcharges.parquet",
    "bytes": 22661439,
    "sha256": "ce19035749f5332aba0d7eaa7078d4616797312901ae9e7361f6c0b8039e6d7a",
@@ -34,6 +40,18 @@
    "n_rows": 161656
   },
   {
+   "file": "ar_uams__716046242-uams-health-benton-bryant-standardcharges.parquet",
+   "bytes": 37112724,
+   "sha256": "1c79c5c409c6250d8ef80dacd1aabe5d3480b1bd76b90dad845849a4affc4f26",
+   "n_rows": 2661854
+  },
+  {
+   "file": "ar_uams__716046242-university-of-arkansas-for-medical-sciences-standa.parquet",
+   "bytes": 52561851,
+   "sha256": "cad38813b7e6dfcaa833c68c770a9f68c6a1979cfaf2f9a1cb36e653cd432be4",
+   "n_rows": 3788023
+  },
+  {
    "file": "az_banner__270036480-banner-behavioral-health-hospital-standardcharges.parquet",
    "bytes": 250907,
    "sha256": "72e3795a5b6050389788f9a4997ea22fa478aae22f1f453abb45e7a6867bdceb",
@@ -44,6 +62,12 @@
    "bytes": 3220789,
    "sha256": "6f3f40131e5669c227eeea7e3ef0ae76c903820c013146730f8ac8ec385d8315",
    "n_rows": 377480
+  },
+  {
+   "file": "az_banner__901074557-banner-university-medical-center-tucson-standardch.parquet",
+   "bytes": 5876954,
+   "sha256": "a08ad7efa5d2b261404f550d20b7ac818e08a35090678d9f87db74d2698ad6e0",
+   "n_rows": 542927
   },
   {
    "file": "ca_stanford__941429628-stanford-health-care-tri-valley-standardcharges.parquet",
@@ -340,6 +364,24 @@
    "n_rows": 5067938
   },
   {
+   "file": "id_st_lukes_id__821162805-st-lukes-nampa-medical-center-ltd-standardcharges.parquet",
+   "bytes": 60719932,
+   "sha256": "c1e6ffc9492a30ae542dff14e0cb7d4c4873809a255b1a12129e31239fe4894c",
+   "n_rows": 3943620
+  },
+  {
+   "file": "id_st_lukes_id__841421665-st-lukes-wood-river-medical-center-ltd-standardcha.parquet",
+   "bytes": 85175398,
+   "sha256": "285ac883183e84103e7aed1e6246b5d64ff70ac298e1a31d6fe3441444008371",
+   "n_rows": 5493082
+  },
+  {
+   "file": "in_parkview__10072026-35-6001540-parkview-goshen-hospital-standardcharges.parquet",
+   "bytes": 23406638,
+   "sha256": "2060315a43a497377ecff72f1393d65264d7763950f24a2d7b735381d32b8869",
+   "n_rows": 3856294
+  },
+  {
    "file": "in_parkview__202401676-parkview-lagrange-hospital-standardcharges.parquet",
    "bytes": 1097605,
    "sha256": "6f8049accb9fd898ed97d9b199a1344492828d56538ac2a03dd732ccbf04f796",
@@ -370,10 +412,22 @@
    "n_rows": 194602
   },
   {
+   "file": "la_ochsner__204670876-ochsner-bayou-llc-standardcharges-csv.parquet",
+   "bytes": 47289442,
+   "sha256": "f73ff61b44159d01237aef28cf0f59bbcec52da28c7462c0ab093e85d3dab477",
+   "n_rows": 4276314
+  },
+  {
    "file": "la_ochsner__264691864-louisiana-extended-care-hospital-of-kenner-llc-sta.parquet",
    "bytes": 707027,
    "sha256": "b9f773b22ac5433f4070156c644b0c130551627ccdfd3ab6e7d7e918026abd7d",
    "n_rows": 74910
+  },
+  {
+   "file": "la_ochsner__720502505-ochsner-clinic-foundation-standardcharges-csv.parquet",
+   "bytes": 100640236,
+   "sha256": "a5d12ad2525ffe4f4ebfff2c799b8e73cae4333e1904bdd380450bcca0539b19",
+   "n_rows": 8755839
   },
   {
    "file": "ma_mass_general_brigham__042104691-marthas-vineyard-hospital-standardcharges.parquet",
@@ -400,6 +454,18 @@
    "n_rows": 9048
   },
   {
+   "file": "md_umms__521289729-um-capital-region-medical-center-standardcharges.parquet",
+   "bytes": 15770978,
+   "sha256": "15cfa0471f3ee37c36f73de92a7477195ecd0e8c73a98e2231505c939260399c",
+   "n_rows": 686466
+  },
+  {
+   "file": "md_umms__521362793-university-of-maryland-medical-center-standardchar.parquet",
+   "bytes": 16182461,
+   "sha256": "d4da609bceca360135a726505ae0ee29c696005be0df02a003e1f0802927f06c",
+   "n_rows": 706395
+  },
+  {
    "file": "md_upmc__upmcwesternmaryland.parquet",
    "bytes": 245431,
    "sha256": "29bbddfdf3169453c1e70aff726299ad978d78187b9b6abef1d6e3e737e3cf20",
@@ -416,6 +482,12 @@
    "bytes": 9081846,
    "sha256": "f5336c01fb40cbb90c170dfc69eca5d6c6c072a21fcc92172a899de6695928e1",
    "n_rows": 719981
+  },
+  {
+   "file": "me_northern_light__010459837-acadia-hospital-standardcharges.parquet",
+   "bytes": 5298129,
+   "sha256": "7613c2b653b431f5b5f1a80dddbf7587fa05bb8d0656976c418ff8bf4d5550a2",
+   "n_rows": 497303
   },
   {
    "file": "mi_michigan_medicine__386006309-university-of-michigan-health-standardcharges4-1-2.parquet",
@@ -562,10 +634,28 @@
    "n_rows": 9197
   },
   {
+   "file": "nm_unm__856003005-university-of-new-mexico-hospital-standardcharges.parquet",
+   "bytes": 32909382,
+   "sha256": "ed451ccc0e7f3c4fda8422627dc7aeccd36fa1f45d021e2dda4f8bcf8a0b96e8",
+   "n_rows": 2958384
+  },
+  {
    "file": "nv_renown__460517825-1518937820-renown-south-meadows-medical-center-sta.parquet",
    "bytes": 7979723,
    "sha256": "20b6083ed0fc12fcf1490756c3164bd91666eae42c9ba108c879e49c256c8419",
    "n_rows": 569279
+  },
+  {
+   "file": "nv_renown__460517825-1720058027-renown-south-meadows-medical-center-sta.parquet",
+   "bytes": 10550014,
+   "sha256": "13583f0a76efe1836cbe6c09c74cf0f3d38492a8d33a3e28e09df9cb26a33020",
+   "n_rows": 802100
+  },
+  {
+   "file": "nv_renown__880213754-renown-regional-medical-center-standardcharges.parquet",
+   "bytes": 12463981,
+   "sha256": "612a3a4648e56b72dbc7c0f4ee3c9c2be0af98f435bf1c366706299acb71d610",
+   "n_rows": 865598
   },
   {
    "file": "ny_mountsinai__111352310-mount-sinai-south-nassau-standardcharges.parquet",
@@ -574,10 +664,40 @@
    "n_rows": 172749
   },
   {
+   "file": "ny_mountsinai__131624096-mount-sinai-hospital-standardcharges.parquet",
+   "bytes": 13173878,
+   "sha256": "249e1a47efb9336ac47e6826d82b91eff60bcebb047144aec3a5b8275f651181",
+   "n_rows": 727609
+  },
+  {
+   "file": "ny_mountsinai__131624096-mount-sinai-queens-standardcharges.parquet",
+   "bytes": 12991273,
+   "sha256": "c68984b0ca0e61c07c8d353aae46e48b5cd77394655b6a96152dcf6ee9714085",
+   "n_rows": 738847
+  },
+  {
+   "file": "ny_mountsinai__132997301-mount-sinai-morningside-standardcharges.parquet",
+   "bytes": 12878581,
+   "sha256": "92fea4aa6ef5c84c59d0f4090f9a48888a5fdbc73ed0526411a4b1b896d05251",
+   "n_rows": 703585
+  },
+  {
    "file": "ny_mountsinai__135562304-new-york-eye-and-ear-infirmary-of-mount-sinai-stan.parquet",
    "bytes": 1942732,
    "sha256": "6a4a5ac0ab6bad651c51ebc5be1d304a016f196a0cdb5b5cb0ba4f1d89bc36e1",
    "n_rows": 211148
+  },
+  {
+   "file": "ny_mountsinai__135564934-mount-sinai-behavioral-health-center-standardcharg.parquet",
+   "bytes": 8809194,
+   "sha256": "1beb55adaeefabf1cef8e63a8d1d0412d5dace76df700eb34686c45cac433d2e",
+   "n_rows": 707503
+  },
+  {
+   "file": "ny_mountsinai__135564934-mount-sinai-brooklyn-standardcharges.parquet",
+   "bytes": 8778190,
+   "sha256": "7ad6e0478e8a03a4663701c1d35abc3f12fd4a2f33af41634326c21ce313e38a",
+   "n_rows": 670652
   },
   {
    "file": "ny_upmc__upmc-chautauqua.parquet",
@@ -602,6 +722,12 @@
    "bytes": 842415,
    "sha256": "a5ed94bfaaafe7f48dc12d14f4f90a045cffb89e02c50ac1861dcb98aa3b28a1",
    "n_rows": 93902
+  },
+  {
+   "file": "ok_ou_health__821883948-ou-health-university-of-oklahoma-medical-center-st.parquet",
+   "bytes": 129540777,
+   "sha256": "52f84d703d6deb94c2d87565797809398c3ebbc2010d5cb439b171845647d62a",
+   "n_rows": 9714950
   },
   {
    "file": "or_ohsu__931176109-oregon-health-and-science-university-standardcharg.parquet",
@@ -850,10 +976,34 @@
    "n_rows": 256953
   },
   {
+   "file": "ut_intermountain__942854057-alta-view-hospital-standardcharges.parquet",
+   "bytes": 20179031,
+   "sha256": "e7ce3811d1c2ceddb5f209aa9c582d1e7a1dba141ee359271dace8381f65b979",
+   "n_rows": 1706767
+  },
+  {
+   "file": "ut_intermountain__942854057-mckaydee-hospital-center-standardcharges.parquet",
+   "bytes": 25098675,
+   "sha256": "cac6a2c5fdc4e2bd57bdf90454069749a3790613ec2f6331099ae83362846d9a",
+   "n_rows": 2138821
+  },
+  {
+   "file": "ut_intermountain__942854057-utah-valley-hospital-standardcharges.parquet",
+   "bytes": 23832508,
+   "sha256": "88f9add90dc102bafca5792f7bd17591b30dcd586bd43022f84ec6119a30f1f4",
+   "n_rows": 2030202
+  },
+  {
    "file": "va_uva_health__540622371-university-of-virginia-culpeper-medical-center-sta.parquet",
    "bytes": 36702808,
    "sha256": "fdb4dd0ab4dbdc2440b6b0182e4c8b88b521d8e46de1b0bcc3bf2db511cbddb9",
    "n_rows": 2293374
+  },
+  {
+   "file": "va_uva_health__540696355-university-of-virginia-haymarket-medical-center-st.parquet",
+   "bytes": 10661300,
+   "sha256": "d00d0ed28ea2349908f235cb3057bfce37192ffedc6fd528615c2a2a40ab4075",
+   "n_rows": 922491
   },
   {
    "file": "va_uva_health__546001796-university-of-virginia-medical-center-standardchar.parquet",
@@ -890,6 +1040,12 @@
    "bytes": 13167673,
    "sha256": "cf24badbb30faf59271e6572e4a2b4848e3341792b426e4b23f06712d7b53722",
    "n_rows": 919778
+  },
+  {
+   "file": "wi_uw_health__391835630-university-of-wisconsin-hospital-and-clinics-autho.parquet",
+   "bytes": 33758412,
+   "sha256": "2f8ffacabd2e0cb661d2d09e4f898851f13dbe9c846761968e7d3253dc211b06",
+   "n_rows": 2725852
   },
   {
    "file": "wv_wvu_medicine__550359755-jefferson-medical-center-standardcharges.parquet",
@@ -939,6 +1095,7 @@
  "hospital_nicknames": {
   "ALEGENT CREIGHTON HEALTH": "Alegent Creighton",
   "ALEGENT HEALTH MEMORIAL HOSPITAL, SCHUYLER": "Schuyler",
+  "Acadia Hospital": "Acadia",
   "Alaska Specialty Hospital LLC": "Alaska Specialty",
   "Alta Bates Summit Medical Center - Alta Bates Camp": "Alta Bates Camp",
   "Alta Bates Summit Medical Center - Herrick Campus": "Herrick",
@@ -946,6 +1103,7 @@
   "Altru Hospital Devils Lake": "Devils Lake",
   "BRIGHTON COMMUNITY HOSPITAL ASSOCIATION DBA INTERMOUNTAIN HEALTH PLATTE VALLEY HOSPITAL": "Intermountain Health Platte Valley Hospital",
   "Banner Baywood Medical Center": "Baywood",
+  "Banner University Medical Center Tucson": "Tucson",
   "Barnes Jewish Hospital": "Barnes Jewish",
   "Beaver Dam Hospital, Inc.": "Beaver Dam",
   "Billings Clinic Broadwater": "Broadwater",
@@ -965,9 +1123,13 @@
   "Emma Pendleton Bradley Hospital": "Emma Pendleton Bradley",
   "Fairview Maple Grove Surgery Center": "Maple Grove",
   "GOOD SAMARITAN MEDICAL CENTER, LLC DBA": "Good Samaritan",
+  "Goshen Hospital": "Goshen",
   "HMH CARRIER BEHAVIORAL HEALTH INC": "HMH Carrier Behavioral",
   "Hampstead Hospital and Residential Treatment Facility": "Hampstead",
   "Houston Methodist The Woodlands Hospital": "The Woodlands",
+  "IHC Health Services Inc., DBA Intermountain Health McKay-Dee Hospital": "Intermountain Health McKay-Dee Hospital",
+  "IHC Health Services Inc., DBA Intermountain Health Utah Valley Hospital": "Intermountain Health Utah Valley Hospital",
+  "IHC Health Services, Inc,. DBA Intermountain Health Alta View Hospital": "Intermountain Health Alta View Hospital",
   "Jefferson Medical Center ": "Jefferson",
   "Kershaw Medical Center": "Kershaw",
   "LUCILE SALTER PACKARD CHILDREN'S HOSPITAL AT STANFORD": "Lucile Salter Packard",
@@ -979,9 +1141,14 @@
   "Memorial Hospital Los Banos": "Los Banos",
   "Mills-Peninsula Medical Center": "Mills-Peninsula",
   "Molokai General Hospital": "Molokai",
+  "Mount Sinai Brooklyn": "Brooklyn",
+  "Mount Sinai Morningside": "Morningside",
   "Mount Sinai South Nassau": "South Nassau",
   "New York Eye and Ear Infirmary of Mount Sinai": "New York Eye",
   "Novato Community Hospital": "Novato",
+  "OCHSNER BAYOU LLC": "Bayou",
+  "OCHSNER CLINIC FOUNDATION": "Foundation",
+  "OU Health - University of Oklahoma Medical Center|Oklahoma Childrens Hospital| OU Health Edmond Medical Center": "Center|Oklahoma",
   "Overlake Medical Center & Clinics": "Overlake",
   "Parkland Health Center": "Parkland",
   "Parkview Lagrange Hospital": "Lagrange",
@@ -992,7 +1159,8 @@
   "ST. MARY'S HOSPITAL & MEDICAL CENTER, INC. DBA INTERMOUNTAIN HEALTH ST. MARY'S REGIONAL HOSPITAL": "Intermountain Health St. Mary's Regional Hospital",
   "Sebasticook Valley Health": "Sebasticook",
   "Spaulding Rehabilitation Hospital Continuing Medical Care Cambridge": "Spaulding",
-  "St Luke's Regional Medical Center, LTD": "St Luke's",
+  "St Luke's Nampa Medical Center, LTD": "St Luke's Nampa",
+  "St Luke's Wood River Medical Center, LTD": "St Luke's Wood River",
   "St. Louis Children's at Cox Health": "St. Louis",
   "Stillwater Billings Clinic": "Stillwater",
   "Stormont Vail Health Flint HIlls, LLC": "Flint HIlls",
@@ -1010,15 +1178,17 @@
   "Sutter Solano Medical Center": "Solano",
   "Sutter Tracy Community Hospital": "Tracy",
   "The Miriam Hospital": "The Miriam",
+  "UAMS Health Benton-Bryant": "Benton-Bryant",
   "UCSF Langely Porter Psychiatic Hospital": "Langely Porter Psychiatic",
   "UM Bowie Health Center": "Bowie",
+  "UM Capital Region Medical Center": "Capital Region",
   "University of Florida Health in Jacksonville": "Jacksonville",
   "University of Virginia Culpeper Medical Center": "Virginia Culpeper",
+  "University of Virginia Haymarket Medical Center": "Virginia Haymarket",
   "Upmc Altoona": "Altoona",
   "Upmc Bedford": "Bedford",
   "Upmc Carlisle": "Carlisle",
   "Upmc Chautauqua": "Chautauqua",
-  "Upmc Childrens": "Childrens",
   "Upmc Cole": "Cole",
   "Upmc Greene": "Greene",
   "Upmc Hamot": "Hamot",

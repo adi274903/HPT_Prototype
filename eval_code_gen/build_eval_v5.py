@@ -48,6 +48,9 @@ from build_targets_v3 import FAILURE_MODE, step01, step07  # noqa: E402
 from categories import CATEGORIES, load_catalog  # noqa: E402
 
 SUBTYPES = ("A0", "A1", "A2", "B1", "B3", "B4", "D1", "D2")   # v4's eight
+# A0 is drawn last, as in v3: every subtype shares one RNG and one queue cursor per code,
+# so drawing A0 first would shift every other subtype's units and ids
+GEN_ORDER = SUBTYPES[1:] + ("A0",)
 SET_OF = {"A0": "S1", "A1": "S1", "B1": "S1", "B3": "S1", "B4": "S1",
           "A2": "S2", "D1": "D", "D2": "D"}
 PER_SUBTYPE = 60
@@ -342,9 +345,9 @@ class BuilderV5:
         return f"CPT {code} ({lay})" if mention == "stated" else lay
 
     def choose_mention(self, subtype: str) -> str:
-        n = self.mention_seq[subtype]
-        self.mention_seq[subtype] += 1
-        return "stated" if n % 2 == 0 else "described"
+        """Alternate stated/described over the cases *emitted* (emit() counts them), so a
+        draw that fails its key does not tilt the 50/50 split."""
+        return "stated" if self.mention_seq[subtype] % 2 == 0 else "described"
 
     def next_code(self, subtype: str) -> str:
         """Codes take turns inside a subtype, so every code gets an even share."""
@@ -425,6 +428,8 @@ class BuilderV5:
         record["n_rows_total"] = len(keys["scoped"]) if scored else 0
         record["snapshot_sha256"] = self.u.manifest["snapshot_sha256"]
         self.keys[eval_id] = keys
+        if meta.get("code_mention") in ("stated", "described"):
+            self.mention_seq[subtype] += 1
         self.seen_queries.add(query)
         self.cases.append(case)
         self.meta.append(record)
@@ -436,6 +441,9 @@ class BuilderV5:
 
     # ── S1 ─────────────────────────────────────────────────────────────────
     def gen_a0(self, index: int) -> None:
+        """Direct CPT: the code is the only service reference, no lay description. A1's
+        draw and plan-scoped key; drawn from the same state-alternating queues, so A0
+        reaches the new systems' hospital and payer names too."""
         unit = self.draw("A0")
         if not unit:
             return
@@ -635,7 +643,7 @@ class BuilderV5:
         """Each subtype until it has ``per_subtype`` cases. ``index`` is the number of
         cases already made, so a failed draw retries the same variant (B1's withheld
         slot, A2's persona) with a new unit and the variant balance holds."""
-        for subtype in SUBTYPES:
+        for subtype in GEN_ORDER:
             made = attempts = 0
             while made < self.per_subtype and attempts < 5 * self.per_subtype:
                 before = len(self.cases)

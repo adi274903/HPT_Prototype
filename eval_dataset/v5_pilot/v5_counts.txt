@@ -1,4 +1,4 @@
-pt_eval_v5 — 96 cases, snapshot e35d7f165ac7 (154 files, 120,175,650 rows)
+pt_eval_v5 — 96 cases, snapshot 72139e12a9e5 (180 files, 183,215,685 rows)
 codes: 29881, 45378, 70551
 
 subtype cases stated described none answer clarify abstain
@@ -11,6 +11,6 @@ B4         12      6         6    0     12       0       0
 D1         12      6         6    0      0       0      12
 D2         12      0         0   12      0       0      12
 
-hospitals 54  cases by state {'AK': 4, 'AL': 1, 'AZ': 3, 'CA': 2, 'CO': 3, 'CT': 3, 'DE': 1, 'FL': 1, 'GA': 2, 'HI': 2, 'IA': 2, 'ID': 1, 'IN': 3, 'KY': 1, 'MD': 2, 'ME': 2, 'MI': 2, 'MN': 3, 'MO': 2, 'MT': 1, 'NC': 2, 'NH': 6, 'NJ': 1, 'NV': 5, 'NY': 4, 'OH': 4, 'PA': 2, 'RI': 3, 'SC': 3, 'TN': 2, 'TX': 2, 'VT': 2, 'WA': 3, 'WI': 2, 'WV': 3, 'WY': 2}
-cases by system {'banner': 3, 'banner_wy': 2, 'billings_clinic': 1, 'bjc': 2, 'brown_health': 3, 'christianacare': 1, 'cleveland_clinic': 4, 'dartmouth': 6, 'duke': 2, 'emory': 2, 'fairview': 3, 'hackensack_meridian': 1, 'houston_methodist': 2, 'intermountain_co': 3, 'michigan_medicine': 2, 'mountsinai': 2, 'musc': 3, 'northern_light': 2, 'overlake': 3, 'parkview': 3, 'providence': 4, 'queens': 2, 'renown': 5, 'st_lukes_id': 1, 'stanford_childrens': 1, 'sutter': 1, 'uab': 1, 'uconn': 3, 'uf_health': 1, 'uiowa': 2, 'uk_healthcare': 1, 'upmc': 6, 'uvm_health': 2, 'uw_health': 2, 'vumc': 2, 'wvu_medicine': 3}  (no hospital: 9)
-skips {'D2:failed_corpus_check': 1}
+hospitals 62  cases by state {'AK': 3, 'AL': 1, 'AR': 6, 'AZ': 3, 'CA': 2, 'CO': 2, 'CT': 4, 'DE': 2, 'FL': 2, 'GA': 2, 'HI': 1, 'IA': 2, 'IN': 3, 'KS': 2, 'KY': 1, 'LA': 1, 'MA': 2, 'MD': 1, 'ME': 2, 'MI': 1, 'MN': 2, 'MO': 2, 'MS': 1, 'ND': 2, 'NH': 1, 'NJ': 2, 'NM': 1, 'NV': 3, 'NY': 2, 'OH': 3, 'OK': 2, 'PA': 2, 'RI': 2, 'SC': 2, 'TN': 3, 'UT': 2, 'VT': 2, 'WA': 3, 'WI': 2, 'WV': 3, 'WY': 2}
+cases by system {'altru': 2, 'banner': 3, 'banner_wy': 2, 'bjc': 2, 'brown_health': 2, 'christianacare': 2, 'cleveland_clinic': 3, 'dartmouth': 1, 'emory': 2, 'fairview': 2, 'hackensack_meridian': 2, 'intermountain': 2, 'intermountain_co': 2, 'mass_general_brigham': 2, 'michigan_medicine': 1, 'mountsinai': 2, 'musc': 2, 'northern_light': 2, 'ochsner': 1, 'ou_health': 2, 'overlake': 3, 'parkview': 3, 'providence': 3, 'queens': 1, 'renown': 3, 'stormont_vail': 2, 'sutter': 2, 'uab': 1, 'uams': 6, 'uconn': 3, 'uf_health': 2, 'uiowa': 2, 'uk_healthcare': 1, 'ummc': 1, 'umms': 1, 'unm': 1, 'upmc': 2, 'uvm_health': 2, 'uw_health': 2, 'vumc': 3, 'wvu_medicine': 3, 'yale_nhh': 1}  (no hospital: 9)
+skips {'A2:ambiguous_pool': 1, 'B4:ambiguous_pool': 1, 'D2:failed_corpus_check': 1}
