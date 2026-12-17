@@ -54,8 +54,8 @@ WHAT = {
     "D2": "made-up procedure (stay silent)",
 }
 NONE = "—"
-RUN_NOTE = ("google/medgemma-2-E4B-it · MedTE + Qdrant retriever · batch 128 · eval-v5 @ ba02149 · "
-            "178-file price snapshot 96bd02ffb34e")
+RUN_NOTE = ("google/medgemma-2-E4B-it · 2026-12-17 · eval-v5 @ ba02149 · MedTE + Qdrant retriever · "
+            "batch 128 · vLLM 0.35.0 (TRITON_ATTN) · 178-file price snapshot 96bd02ffb34e")
 
 ARIAL = "Arial"
 GREY = Side(style="thin", color="FFBFBFBF")
@@ -232,7 +232,7 @@ def correct_formula(col, by=""):
     return f'COUNTIFS({by}{col("AB")},"4 Correct price")+COUNTIFS({by}{col("AB")},"Silent (correct)")'
 
 
-def build(run_path, out_path, report_path=None, run_label="MG2 v5 it1", run_note=RUN_NOTE):
+def build(run_path, out_path, report_path=None, run_label="MG2 v5 it1", run_note=RUN_NOTE, misses=None):
     records = load_jsonl(run_path)
     rows = case_rows(records)
     tally = check_outcomes(rows)
@@ -592,6 +592,14 @@ def build(run_path, out_path, report_path=None, run_label="MG2 v5 it1", run_note
         ("By system", "Each case's state, system and hospital_id come from pt_eval_v5_meta.jsonl; they are the "
          "last three columns of the Cases sheet."),
     ]
+    if misses:
+        counted = sum(n for _, n in misses)
+        if counted != len(rows) - correct:
+            raise SystemExit(f"--miss counts add to {counted}, the run has {len(rows) - correct} misses")
+        items.append((f"Miss breakdown ({counted})",
+                      "; ".join(f"{cause}: {n}" for cause, n in misses)
+                      + ". From the run's review, not computed by this workbook; the outcome column only "
+                      "names the first failing step."))
     for i, (item, detail) in enumerate(items):
         r = 4 + i
         cell(notes, f"A{r}", item, F_BOLD, border=None)
@@ -647,6 +655,8 @@ def main():
     parser.add_argument("--report", help="the run's eval_report_*.json, for the Steps ops rows")
     parser.add_argument("--run-label", default="MG2 v5 it1")
     parser.add_argument("--run-note", default=RUN_NOTE)
+    parser.add_argument("--miss", action="append", default=[], metavar="CAUSE=COUNT",
+                        help="a reviewed cause of misses for Notes (repeat; counts must add to the misses)")
     parser.add_argument("--verify", metavar="RECALCULATED.xlsx",
                         help="instead of building, check a LibreOffice-recalculated copy of OUT")
     args = parser.parse_args()
@@ -654,7 +664,8 @@ def main():
         rows = case_rows(load_jsonl(args.run))
         verify(args.verify, rows, check_outcomes(rows))
         return
-    tally, rows = build(args.run, args.out, args.report, args.run_label, args.run_note)
+    misses = [(cause.strip(), int(n)) for cause, n in (m.rsplit("=", 1) for m in args.miss)]
+    tally, rows = build(args.run, args.out, args.report, args.run_label, args.run_note, misses)
     print({s: f"{c}/{n}" for s, (c, n) in sorted(tally.items())},
           f"total {sum(v[0] for v in tally.values())}/{len(rows)}")
 
