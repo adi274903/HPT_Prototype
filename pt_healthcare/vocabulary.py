@@ -176,7 +176,13 @@ def resolve_to_vocabulary(
        ``"UPMC Presbyterian"`` -> ``"Upmc Presbyterian Shadyside"``);
     3. one entry is a clear best fuzzy match (``"higmark bcbs plan"``).
 
-    Anything ambiguous is left untouched: guessing between two payers is worse
+    When several entries sit inside the term, the longest one that *starts* it
+    wins: the model copies the plan along with the payer ("Aetna of PA Medicare"
+    holds both "Aetna" and "Aetna of PA"), and the payer comes first. On the
+    2026-12-04 v4 run that pattern left 13 answer cases with an unmatched payer and
+    no rows.
+
+    Anything else ambiguous is left untouched: guessing between two payers is worse
     than leaving the model's value, which the caller can report. An empty
     vocabulary passes everything through, so a pipeline with no MRF behaves
     exactly as before.
@@ -188,6 +194,7 @@ def resolve_to_vocabulary(
 
     by_key = {entry.casefold(): entry for entry in vocabulary}
     folded = [entry.casefold() for entry in vocabulary]
+    generic = _shared_tokens(folded)
 
     resolved: List[str] = []
 
@@ -210,6 +217,12 @@ def resolve_to_vocabulary(
             resolved.append(by_key[contained[0]])
             continue
 
+        leading = [entry_key for entry_key in contained if _starts_with_name(key, entry_key)]
+
+        if len(contained) > 1 and leading:
+            resolved.append(by_key[max(leading, key=len)])
+            continue
+
         if len(contained) > 1:
             # An abbreviation shared by several entries — "UPMC Presby" against
             # "...Presbyterian Shadyside" and "...Presbyterian South" — is
@@ -225,19 +238,93 @@ def resolve_to_vocabulary(
             resolved.append(term)
             continue
 
+        # Score on the distinctive words only. Every hospital starts "Upmc", so with
+        # the prefix in place "upmc emergent" (a payer's plan) scored 0.77 against
+        # "upmc somerset" and was snapped onto it.
+        distinctive = _without(key, generic)
+
+        if not distinctive:
+            resolved.append(term)
+            continue
+
         scored = sorted(
             (
-                (difflib.SequenceMatcher(None, key, entry_key).ratio(), entry_key)
+                (difflib.SequenceMatcher(None, distinctive, _without(entry_key, generic)).ratio(),
+                 entry_key)
                 for entry_key in folded
             ),
             reverse=True,
         )
         best_score, best_key = scored[0]
         runner_up = scored[1][0] if len(scored) > 1 else 0.0
+        # With the shared word gone, what is left can be one short word, and short
+        # words share letters by chance ("emergent" vs "somerset" is 0.625); real
+        # typos of short names score above 0.9 ("altona" vs "altoona").
+        stripped = distinctive != key
+        needed = max(cutoff, 0.75) if stripped and len(distinctive) < 12 else cutoff
 
-        if best_score >= cutoff and (best_score - runner_up) >= margin:
+        if best_score >= needed and (best_score - runner_up) >= margin:
             resolved.append(by_key[best_key])
         else:
             resolved.append(term)
 
     return list(dict.fromkeys(resolved))
+
+
+def move_payers_out_of_hospitals(
+    hospitals: Optional[Iterable[str]],
+    insurers: Optional[Iterable[str]],
+    hospital_vocabulary: Sequence[str],
+    payer_vocabulary: Sequence[str],
+) -> tuple:
+    """Move a payer the model filed as a hospital back to the insurers.
+
+    A plan named after the health system ("UPMC Health Plan CHIP", "UPMC Work
+    Partners Workers Comp") reads like a facility, and when the question names the
+    hospital by a bare short name ("Cole quoted me...") the model files the plan as
+    the hospital instead. As a facility filter it matches nothing. A value moves only
+    when it resolves to a payer and not to a hospital. Returns (hospitals, insurers).
+    """
+    hospitals = [value for value in (hospitals or []) if value]
+    insurers = [value for value in (insurers or []) if value]
+
+    if not hospital_vocabulary or not payer_vocabulary:
+        return hospitals, insurers
+
+    hospital_keys = {entry.casefold() for entry in hospital_vocabulary}
+    payer_keys = {entry.casefold() for entry in payer_vocabulary}
+    kept: List[str] = []
+
+    for value in hospitals:
+        as_hospital = resolve_to_vocabulary([value], hospital_vocabulary)[0]
+        as_payer = resolve_to_vocabulary([value], payer_vocabulary)[0]
+
+        if as_hospital.casefold() not in hospital_keys and as_payer.casefold() in payer_keys:
+            if value.casefold() not in {insurer.casefold() for insurer in insurers}:
+                insurers.append(value)
+        else:
+            kept.append(value)
+
+    return kept, insurers
+
+
+def _starts_with_name(term: str, name: str) -> bool:
+    """``name`` opens ``term`` and ends on a word boundary ("aetna of pa medicare")."""
+    return term.startswith(name) and (len(term) == len(name) or not term[len(name)].isalnum())
+
+
+def _shared_tokens(entries: Sequence[str]) -> set:
+    """Words in more than half the entries ("upmc" in every hospital name)."""
+    if len(entries) < 4:
+        return set()
+
+    counts: dict = {}
+    for entry in entries:
+        for token in set(entry.split()):
+            counts[token] = counts.get(token, 0) + 1
+
+    return {token for token, count in counts.items() if count > len(entries) / 2}
+
+
+def _without(text: str, tokens: set) -> str:
+    return " ".join(token for token in text.split() if token not in tokens)

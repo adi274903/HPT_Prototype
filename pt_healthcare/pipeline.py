@@ -25,7 +25,12 @@ from . import config, mrf_codes, router
 from .parsing import parse_json_output, split_reasoning
 from .pricing import sql_answer
 from .utils import clean_list
-from .vocabulary import column_vocabulary, drop_placeholders, resolve_to_vocabulary
+from .vocabulary import (
+    column_vocabulary,
+    drop_placeholders,
+    move_payers_out_of_hospitals,
+    resolve_to_vocabulary,
+)
 
 # A display hook receives a DataFrame and returns nothing.
 DisplayHook = Callable[[pd.DataFrame], None]
@@ -483,8 +488,12 @@ class HealthcarePricingPipeline:
         # 2. That filter is a substring match, so a near miss is a total miss:
         #    "Highmark Plan" does not match "Highmark BCBS of PA", and the query
         #    comes back with no rows. Snap what is recognisable onto the real value.
-        raw_hospitals = list(categorized["hospital"] or [])
-        raw_insurers = list(categorized["insurer"] or [])
+        # 3. A plan named after the health system ("UPMC Health Plan CHIP") filed as
+        #    the hospital goes back to the insurers before either is resolved.
+        raw_hospitals, raw_insurers = move_payers_out_of_hospitals(
+            categorized["hospital"], categorized["insurer"],
+            self.hospital_names(), self.payer_names(),
+        )
 
         hospitals = resolve_to_vocabulary(
             drop_placeholders(raw_hospitals, "hospital"),

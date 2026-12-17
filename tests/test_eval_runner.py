@@ -206,7 +206,8 @@ def test_evaluate_returns_the_report_and_scores_a_case(tmp_path):
 
     assert report["n_cases"] == 1
     assert report["codes"]["dice_mrf"] == 0.0, "an empty answer scores zero, not perfect"
-    assert client.calls == 5, "intent, extract, propose, decide, answer"
+    # an empty reply has no JSON, so propose and decide each get one started-reply retry
+    assert client.calls == 7, "intent, extract, propose (+retry), decide (+retry), answer"
     assert len((tmp_path / "run.jsonl").read_text().splitlines()) == 1
 
 
@@ -512,9 +513,10 @@ def test_batched_run_matches_sequential_and_sends_one_call_per_round(tmp_path):
 
     assert batched == one_by_one
     # a stated-code case skips propose and decide, so it answers in round 3; the
-    # model-route cases run two more rounds (propose, decide) before answering
+    # model-route cases run four more rounds before answering: propose and decide,
+    # each followed by its JSON retry (the stub's empty reply holds no JSON)
     n_model = sum(1 for record in batched if record["route"] == "model")
-    assert batched_client.batches == [5, 5, 5] + ([n_model, n_model] if n_model else []), \
+    assert batched_client.batches == [5, 5, 5] + ([n_model] * 4 if n_model else []), \
         "one call per round, every unfinished case in each"
 
 
@@ -662,7 +664,7 @@ def test_a_stated_code_outside_the_catalog_goes_to_the_model(tmp_path):
              report_path=None, progress=None)
     record = json.loads(out.read_text().splitlines()[0])
     assert record["route"] == "model"
-    assert client.calls == 5, "intent, extract, propose, decide, answer"
+    assert client.calls == 7, "intent, extract, propose (+retry), decide (+retry), answer"
 
 
 def test_a_priced_code_outside_the_index_goes_to_the_model(tmp_path, monkeypatch):
@@ -684,7 +686,7 @@ def test_a_priced_code_outside_the_index_goes_to_the_model(tmp_path, monkeypatch
     record = json.loads(out.read_text().splitlines()[0])
     assert record["stated_check"]["77065"]["hospitals_pricing"] == 1
     assert record["route"] == "model"
-    assert client.calls == 5, "intent, extract, propose, decide, answer"
+    assert client.calls == 7, "intent, extract, propose (+retry), decide (+retry), answer"
 
 
 def test_every_stated_code_in_the_index_reaches_sql(tmp_path):
@@ -804,7 +806,7 @@ def test_search_mode_skips_the_proposal(tmp_path):
     evaluate(_one_case(tmp_path), db=_tiny_db(tmp_path / "tiny.duckdb"), client=client,
              out=out, report_path=None, progress=None, decide_mode="search")
 
-    assert client.calls == 4, "intent, extract, decide, answer"
+    assert client.calls == 5, "intent, extract, decide (+retry), answer"
     assert "proposal" not in json.loads(out.read_text().splitlines()[0])
 
 
@@ -822,3 +824,122 @@ def test_medgemma_2_gets_its_token_budgets_unless_the_env_pins_them(monkeypatch)
     assert config.max_new_tokens("decide", "x") == 3000, "an env value wins"
     monkeypatch.delenv("PT_MAX_NEW_TOKENS_PROPOSE", raising=False)
     assert apply_model_budgets("google/gemma-4-E4B-it") == {}
+
+
+def test_entity_labels_use_the_phrase_for_a_procedure_and_the_name_otherwise():
+    """v3/v4 label a procedure with its CPT code ("29881"), which no extracted phrase
+    can equal, so the procedure's gold string is the label's own text."""
+    from pt_healthcare.eval_runner import entity_labels
+
+    target = {"step01_entities": {
+        "medical": [{"text": "knee scope surgery taking out one meniscus", "canonical": "29881"}],
+        "hospital": [{"text": "Upmc Lititz", "canonical": "Upmc Lititz"}],
+        "insurer": [{"text": "First Health", "canonical": "Coventry/First Health"}],
+        "medication": []}}
+
+    assert entity_labels(target) == {
+        "medical": ["knee scope surgery taking out one meniscus"],
+        "hospital": ["Upmc Lititz"], "insurer": ["Coventry/First Health"], "medication": []}
+    assert entity_labels({"canonical": {"hospital": ["upmc east"]}})["hospital"] == ["upmc east"]
+
+
+def test_entity_checks_score_the_resolved_names_against_the_case():
+    """Casing is not a miss (the old scorer compared "upmc lititz" with "Upmc Lititz"
+    and scored 0 on every v3/v4 run); a payer with the plan attached is named but not
+    resolved."""
+    from pt_healthcare.eval_runner import entity_checks
+
+    case = {"ground_truth_hospital_name": "Upmc Lititz",
+            "ground_truth_insurance_provider": "Aetna of PA"}
+    labels = {"medical": ["knee scope surgery taking out one meniscus"]}
+    extracted = {"medical": ["Knee scope surgery taking out one meniscus"],
+                 "insurer": ["Aetna of PA Medicare"]}
+
+    checks = entity_checks(case, labels, extracted,
+                           {"hospital": ["UPMC LITITZ"], "insurer": ["Aetna of PA Medicare"]})
+
+    assert checks == {"medical": True, "hospital": True, "insurer": False, "insurer_named": True}
+    assert entity_checks({}, {}, {}, {}) == {"medical": None, "hospital": None,
+                                             "insurer": None, "insurer_named": None}
+
+
+def test_a_reply_without_json_gets_one_retry_with_the_reply_started(tmp_path):
+    """MedGemma 2 can reason past its budget and never reach the JSON. The retry sends
+    the same prompt with the reply already started at "{"."""
+    from pt_healthcare.eval_runner import evaluate
+
+    retries = []
+
+    class Rambles(StubClient):
+        def complete(self, prompt, max_tokens=None):
+            if isinstance(prompt, list):
+                retries.append(prompt)
+                assert prompt[-1] == {"role": "assistant", "content": "{"}
+                if prompt[0]["content"].startswith("Name the billing codes"):
+                    self.reply = '"cpt_list": ["77065"], "hcpcs_list": []}'
+                else:
+                    self.reply = '"use_codes": "cpt", "cpt_list": ["77065"], "hcpcs_list": []}'
+            elif prompt.startswith(("Name the billing codes", "Choose the billing code")):
+                self.reply = "thought\nIf I have to choose, I'll choose 77065. But the rule says"
+            else:
+                self.reply = ""
+            return super().complete(prompt, max_tokens)
+
+    out = tmp_path / "run.jsonl"
+    evaluate(_one_case(tmp_path), db=_tiny_db(tmp_path / "tiny.duckdb"), client=Rambles(),
+             out=out, report_path=None, progress=None, decide_mode="consensus")
+    record = json.loads(out.read_text().splitlines()[0])
+
+    assert len(retries) == 2
+    assert record["recovered"] == ["propose", "decide"]
+    assert "propose" not in record["parse_failures"] and "decide" not in record["parse_failures"]
+    assert record["codes_pred"] == ["77065"]
+
+
+def test_the_vllm_client_continues_a_started_reply(monkeypatch):
+    import sys
+    import types
+
+    from pt_healthcare.eval_runner import VLLMInProcessClient
+
+    calls = []
+
+    class Output:
+        text = '"cpt_list": []}'
+        token_ids = [1]
+
+    class Completion_:
+        prompt_token_ids = [1]
+        outputs = [Output()]
+
+    class LLM:
+        def __init__(self, **kwargs):
+            pass
+
+        def chat(self, **kwargs):
+            calls.append(kwargs)
+            return [Completion_() for _ in kwargs["messages"]] if isinstance(
+                kwargs["messages"][0], list) else [Completion_()]
+
+    class SamplingParams:
+        def __init__(self, **kwargs):
+            self.__dict__.update(kwargs)
+
+    module = types.ModuleType("vllm")
+    module.LLM, module.SamplingParams = LLM, SamplingParams
+    monkeypatch.setitem(sys.modules, "vllm", module)
+    client = VLLMInProcessClient(model="google/medgemma-2-E4B-it")
+    started = [{"role": "user", "content": "Name the billing codes"},
+               {"role": "assistant", "content": "{"}]
+
+    client.complete(started)
+    assert calls[-1]["continue_final_message"] is True
+    assert calls[-1]["add_generation_prompt"] is False
+
+    client.complete("plain question")
+    assert "continue_final_message" not in calls[-1]
+
+    # one batch holding both kinds goes out as two calls, results in request order
+    completions = client.complete_batch([("plain question", 8), (started, 8)])
+    assert len(completions) == 2
+    assert "continue_final_message" not in calls[-2] and calls[-1]["continue_final_message"]

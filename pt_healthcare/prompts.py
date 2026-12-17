@@ -61,6 +61,8 @@ def build_categorizer_prompt(user_query: str) -> str:
     - A service named by a short or clipped phrase still counts. "Cost of
       colonoscopy at UPMC Presby?" names a colonoscopy; "How much would an X-ray
       cost?" names an X-ray.
+    - A plan named after a health system ("Kaiser Permanente Gold") is an insurer;
+      a facility named by its short name alone ("Oakland") is still a hospital.
 
     Examples:
 
@@ -75,6 +77,9 @@ def build_categorizer_prompt(user_query: str) -> str:
 
     Query: Which hospital should I go to for a colonoscopy?
     Output: {{"medical": ["colonoscopy"], "hospital": [], "insurer": [], "medication": []}}
+
+    Query: Oakland quoted me a price for a knee MRI under Kaiser Permanente Gold. Is that right?
+    Output: {{"medical": ["knee MRI"], "hospital": ["Oakland"], "insurer": ["Kaiser Permanente Gold"], "medication": []}}
 
     Now classify this query:
 
@@ -93,9 +98,12 @@ def build_intent_prompt(user_query: str) -> str:
     return f"""Route a patient's question to one of three capabilities.
 
     price   - what something will cost, what a bill means, what an amount covers,
-              for a named hospital, plan or procedure.
-    lookup  - the meaning of a specific billing code (CPT or HCPCS) that the
-              question itself names, such as "what is 45378".
+              for a named hospital, plan or procedure. A question that names a
+              billing code together with a hospital, a plan or a rate is price:
+              "Does St. Luke's have a negotiated rate for CPT 93306?" is price.
+    lookup  - only the meaning of a specific billing code (CPT or HCPCS) that the
+              question itself names, with no hospital, plan, rate or cost, such as
+              "what is 45378".
     explain - what a procedure, test or condition is, in general terms, when no
               code is named and no cost is asked about.
 

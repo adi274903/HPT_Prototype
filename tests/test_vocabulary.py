@@ -5,6 +5,7 @@ import pandas as pd
 from pt_healthcare.vocabulary import (
     column_vocabulary,
     drop_placeholders,
+    move_payers_out_of_hospitals,
     resolve_to_vocabulary,
 )
 
@@ -119,6 +120,51 @@ def test_resolve_leaves_genuinely_ambiguous_terms_alone():
     payers = ["UPMC Health Plan", "UPMC Work Partners"]
 
     assert resolve_to_vocabulary(["UPMC"], payers) == ["UPMC"]
+
+
+def test_resolve_takes_the_payer_that_opens_a_name_with_the_plan_attached():
+    """The model copies the plan with the payer; the payer comes first.
+
+    "Aetna of PA Medicare" holds both "Aetna" and "Aetna of PA", which used to count
+    as ambiguous and leave the string as it was: a payer filter that matched nothing.
+    """
+    payers = ["Aetna", "Aetna of PA", "United Healthcare",
+              "United Healthcare Community Plan for Families", "Health Coalition Partners",
+              "InterGroup"]
+
+    assert resolve_to_vocabulary(["Aetna of PA Medicare"], payers) == ["Aetna of PA"]
+    assert resolve_to_vocabulary(
+        ["United Healthcare Community Plan for Families Unison Kids"], payers
+    ) == ["United Healthcare Community Plan for Families"]
+    assert resolve_to_vocabulary(
+        ["Health Coalition Partners Intergroup"], payers
+    ) == ["Health Coalition Partners"]
+
+
+def test_resolve_ignores_the_prefix_every_hospital_shares_when_fuzzy_matching():
+    """Every hospital starts "Upmc": with it in place, a payer's plan "UPMC Emergent"
+    scored 0.77 against "Upmc Somerset" and was snapped onto it."""
+    hospitals = ["Upmc Altoona", "Upmc Magee", "Upmc Mercy", "Upmc Somerset",
+                 "Upmc St Margaret"]
+
+    assert resolve_to_vocabulary(["UPMC Emergent"], hospitals) == ["UPMC Emergent"]
+    assert resolve_to_vocabulary(["upmc altona"], hospitals) == ["Upmc Altoona"]
+    assert resolve_to_vocabulary(["St Margret"], hospitals) == ["Upmc St Margaret"]
+
+
+def test_a_payer_filed_as_the_hospital_moves_back_to_the_insurers():
+    hospitals = ["Upmc Cole", "Upmc Lititz"]
+    payers = ["Humana", "UPMC Health Plan", "UPMC Work Partners"]
+
+    assert move_payers_out_of_hospitals(
+        ["UPMC Health Plan CHIP"], ["UPMC Health Plan CHIP"], hospitals, payers
+    ) == ([], ["UPMC Health Plan CHIP"])
+    assert move_payers_out_of_hospitals(
+        ["UPMC Work Partners Workers Comp"], [], hospitals, payers
+    ) == ([], ["UPMC Work Partners Workers Comp"])
+    # a real hospital stays, even a bare short name
+    assert move_payers_out_of_hospitals(["Cole"], ["Humana"], hospitals, payers) == (
+        ["Cole"], ["Humana"])
 
 
 def test_resolve_without_a_vocabulary_passes_values_through():

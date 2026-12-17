@@ -47,9 +47,12 @@ def test_categorizer_prompt_stays_small():
     """
     prompt = build_categorizer_prompt("Cost of colonoscopy at UPMC Presby?")
 
-    assert len(prompt) < 2200, f"categorizer prompt is {len(prompt)} chars"
-    # Four worked examples plus the query under test.
-    assert prompt.count("Query: ") == 5
+    # 2600, not 2200: the fifth example (a short hospital name beside a plan named
+    # after a health system) costs ~360 characters. The vocabulary this budget keeps
+    # out was ~280 tokens, over 1000 characters.
+    assert len(prompt) < 2600, f"categorizer prompt is {len(prompt)} chars"
+    # Five worked examples plus the query under test.
+    assert prompt.count("Query: ") == 6
     assert prompt.count("\n") < 60
 
 

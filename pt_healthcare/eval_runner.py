@@ -69,7 +69,7 @@ from .prompts import (
     build_proposal_prompt,
 )
 from . import mrf_codes, router
-from .vocabulary import resolve_to_vocabulary
+from .vocabulary import move_payers_out_of_hospitals, resolve_to_vocabulary
 
 FIELD_ORDER = ("medical", "hospital", "insurer", "medication")
 
@@ -204,6 +204,54 @@ def normalize_entity(value: str) -> str:
     return re.sub(r"\s+", " ", text).casefold().strip()
 
 
+def entity_labels(target: Mapping[str, Any]) -> Dict[str, List[str]]:
+    """Gold entity strings per field, from v3/v4 ``step01_entities`` or v2 ``canonical``.
+
+    v3/v4 label a procedure with its CPT code as the canonical value ("29881"), which
+    no extracted phrase can equal, so a procedure's gold string is the label's own
+    text; hospitals and payers use the canonical name.
+    """
+    entities = target.get("step01_entities")
+    if entities:
+        return {field_name: [str(entity.get("text" if field_name == "medical" else "canonical") or "")
+                             for entity in entities.get(field_name) or [] if entity]
+                for field_name in FIELD_ORDER}
+    canonical = target.get("canonical") or {}
+    return {field_name: [str(value) for value in canonical.get(field_name) or []]
+            for field_name in FIELD_ORDER}
+
+
+def entity_checks(case: Mapping[str, Any], labels: Mapping[str, Sequence[str]],
+                  extracted: Mapping[str, Sequence[str]],
+                  resolved: Mapping[str, Sequence[str]]) -> Dict[str, Optional[bool]]:
+    """Was each entity extracted correctly? ``None`` when the case has nothing to find.
+
+    Hospital and payer are checked after resolution against the case's own
+    ground-truth names, since that is what reaches the SQL filter; the step01 labels
+    leave the hospital out of every B4 question even though each names one.
+    ``insurer_named`` asks the looser question: does an extracted string contain the
+    payer at all. A procedure counts when a labelled phrase and an extracted one
+    contain each other.
+    """
+    def names(value: Any) -> Set[str]:
+        values = value if isinstance(value, (list, tuple)) else [value]
+        return {normalize_entity(item) for item in values if item}
+
+    gold_hospitals = names(case.get("ground_truth_hospital_name"))
+    gold_payers = names(case.get("ground_truth_insurance_provider"))
+    gold_medical = {normalize_entity(text) for text in labels.get("medical", ()) if text}
+    got_medical = [normalize_entity(text) for text in extracted.get("medical", ()) if text]
+    got_payers = [normalize_entity(text) for text in extracted.get("insurer", ()) if text]
+    return {
+        "medical": (all(any(gold in got or got in gold for got in got_medical) for gold in gold_medical)
+                    if gold_medical else None),
+        "hospital": (gold_hospitals <= names(resolved.get("hospital")) if gold_hospitals else None),
+        "insurer": (gold_payers <= names(resolved.get("insurer")) if gold_payers else None),
+        "insurer_named": (all(any(gold in got for got in got_payers) for gold in gold_payers)
+                          if gold_payers else None),
+    }
+
+
 def mean(values: Iterable[Optional[float]]) -> Optional[float]:
     present = [value for value in values if value is not None]
     return sum(present) / len(present) if present else None
@@ -235,6 +283,37 @@ class Completion:
     error: Optional[str] = None
 
 
+#: Started reply for the JSON recovery call: the model continues from "{".
+JSON_PREFIX = "{"
+RECOVERY_TOKENS = 256
+
+
+def as_messages(prompt: Any) -> Tuple[List[Dict[str, str]], bool]:
+    """A prompt is a user string, or a message list whose last assistant message is
+    a started reply the model continues. Returns (messages, continues)."""
+    if isinstance(prompt, str):
+        return [{"role": "user", "content": prompt}], False
+    messages = [dict(message) for message in prompt]
+    return messages, bool(messages) and messages[-1].get("role") == "assistant"
+
+
+def as_text(prompt: Any) -> str:
+    """One user string for clients that cannot continue a started reply."""
+    messages, _ = as_messages(prompt)
+    return "\n\n".join(str(message["content"]) for message in messages)
+
+
+def recovery_prompt(prompt: str) -> List[Dict[str, str]]:
+    """The same task with the reply already started at "{".
+
+    MedGemma 2 reasons in plain text before its JSON and, on the 480 cases of the
+    2026-12-04 v4 run, never reached it in 95 proposals and 48 decisions: it ran out
+    of budget mid-thought or looped ("If I have to choose, I'll choose 29882. But the
+    rule says..."). A started reply skips the reasoning and goes straight to the JSON.
+    """
+    return [{"role": "user", "content": prompt}, {"role": "assistant", "content": JSON_PREFIX}]
+
+
 class ChatClient:
     """Minimal stdlib client for a vLLM server's OpenAI-compatible API."""
 
@@ -251,14 +330,17 @@ class ChatClient:
         self.tokens_in = 0
         self.tokens_out = 0
 
-    def complete(self, prompt: str, max_tokens: Optional[int] = None) -> Completion:
+    def complete(self, prompt: Any, max_tokens: Optional[int] = None) -> Completion:
+        messages, continues = as_messages(prompt)
         payload = {
             "model": self.model,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
             "temperature": self.temperature,
             "seed": self.seed,
             "max_tokens": max_tokens or self.max_tokens,
         }
+        if continues:  # vLLM's server: continue the started reply, do not open a new one
+            payload.update(add_generation_prompt=False, continue_final_message=True)
         body = json.dumps(payload).encode("utf-8")
         started = time.perf_counter()
         last_error = "unknown"
@@ -306,8 +388,9 @@ class TransformersClient:
         self.tokens_in = 0
         self.tokens_out = 0
 
-    def complete(self, prompt: str, max_tokens: Optional[int] = None) -> Completion:
+    def complete(self, prompt: Any, max_tokens: Optional[int] = None) -> Completion:
         started = time.perf_counter()
+        prompt = as_text(prompt)
         try:
             output = self.pipe(text=[{"role": "user", "content": [{"type": "text", "text": prompt}]}],
                                max_new_tokens=max_tokens or self.max_tokens, do_sample=False)
@@ -350,18 +433,20 @@ class VLLMInProcessClient:
             gpu_memory_utilization=gpu_memory_utilization, dtype=dtype,
             **llm_kwargs)
 
-    def complete(self, prompt: str, max_tokens: Optional[int] = None) -> Completion:
+    def complete(self, prompt: Any, max_tokens: Optional[int] = None) -> Completion:
         from vllm import SamplingParams
 
         started = time.perf_counter()
+        messages, continues = as_messages(prompt)
         try:
             outputs = self.llm.chat(
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 sampling_params=SamplingParams(
                     max_tokens=max_tokens or self.max_tokens,
                     temperature=self.temperature,
                     seed=self.seed,
                 ),
+                **_continue_kwargs(continues),
             )
             completion = outputs[0]
             text = completion.outputs[0].text or ""
@@ -378,17 +463,31 @@ class VLLMInProcessClient:
                               error=f"{type(exc).__name__}: {exc}")
 
 
-    def complete_batch(self, requests: Sequence[Tuple[str, Optional[int]]]) -> List[Completion]:
-        """All prompts in one ``llm.chat`` call: vLLM schedules them together."""
+    def complete_batch(self, requests: Sequence[Tuple[Any, Optional[int]]]) -> List[Completion]:
+        """All prompts in one ``llm.chat`` call per kind: vLLM schedules them together.
+
+        A started reply (the JSON recovery) is continued and a plain prompt opens a new
+        reply; one ``llm.chat`` call cannot mix the two, so they go as two batches.
+        """
+        continued = [index for index, (prompt, _) in enumerate(requests) if as_messages(prompt)[1]]
+        if continued and len(continued) < len(requests):
+            fresh = [index for index in range(len(requests)) if index not in set(continued)]
+            results: List[Optional[Completion]] = [None] * len(requests)
+            for group in (fresh, continued):
+                for index, completion in zip(group, self.complete_batch([requests[i] for i in group])):
+                    results[index] = completion
+            return cast(List[Completion], results)
+
         from vllm import SamplingParams
 
         started = time.perf_counter()
         try:
             outputs = self.llm.chat(
-                messages=[[{"role": "user", "content": prompt}] for prompt, _ in requests],
+                messages=[as_messages(prompt)[0] for prompt, _ in requests],
                 sampling_params=[SamplingParams(max_tokens=max_tokens or self.max_tokens,
                                                 temperature=self.temperature, seed=self.seed)
                                  for _, max_tokens in requests],
+                **_continue_kwargs(bool(continued)),
             )
         except Exception as exc:  # noqa: BLE001 - fall back so one bad prompt cannot sink the batch
             if len(requests) == 1:
@@ -408,6 +507,11 @@ class VLLMInProcessClient:
         return completions
 
 
+def _continue_kwargs(continues: bool) -> Dict[str, bool]:
+    """``llm.chat`` flags that continue a started reply instead of opening a new one."""
+    return {"add_generation_prompt": False, "continue_final_message": True} if continues else {}
+
+
 class LlamaCppClient:
     """``llama_cpp.Llama`` in this process — the CPU-or-GPU fallback, also no server."""
 
@@ -421,8 +525,9 @@ class LlamaCppClient:
         self.tokens_in = 0
         self.tokens_out = 0
 
-    def complete(self, prompt: str, max_tokens: Optional[int] = None) -> Completion:
+    def complete(self, prompt: Any, max_tokens: Optional[int] = None) -> Completion:
         started = time.perf_counter()
+        prompt = as_text(prompt)
         text = self.pipe(text=[{"role": "user", "content": [{"type": "text", "text": prompt}]}],
                          max_new_tokens=max_tokens or self.max_tokens,
                          do_sample=self.temperature > 0)[0]["generated_text"][-1]["content"]
@@ -741,7 +846,7 @@ class Runner:
             "eval_id": case["eval_id"], "subtype": target.get("subtype"),
             "intent_target": target.get("intent"), "n_rows_gt": len(truth_rows),
             "n_codes_gt": len(truth_codes_mrf),
-            "parse_failures": [], "errors": [], "latency_ms": {},
+            "parse_failures": [], "recovered": [], "errors": [], "latency_ms": {},
         }
 
         # 1. intent -----------------------------------------------------------
@@ -771,8 +876,10 @@ class Runner:
                        for field_name in FIELD_ORDER}
         record["extraction"] = categorized
 
-        hospitals = resolve_to_vocabulary(categorized["hospital"], self.pricer.hospitals)
-        insurers = resolve_to_vocabulary(categorized["insurer"], self.pricer.payers)
+        raw_hospitals, raw_insurers = move_payers_out_of_hospitals(
+            categorized["hospital"], categorized["insurer"], self.pricer.hospitals, self.pricer.payers)
+        hospitals = resolve_to_vocabulary(raw_hospitals, self.pricer.hospitals)
+        insurers = resolve_to_vocabulary(raw_insurers, self.pricer.payers)
         record["resolved"] = {"hospital": hospitals, "insurer": insurers}
 
         # 3. retrieval --------------------------------------------------------
@@ -841,7 +948,11 @@ class Runner:
                     record["errors"].append("propose: " + proposal.error)
                 named = safe_parse(proposal.text)
                 if not named:
-                    record["parse_failures"].append("propose")
+                    retry = yield (recovery_prompt(proposal_prompt), RECOVERY_TOKENS)
+                    record["latency_ms"]["propose"] += retry.latency_ms
+                    record.setdefault("recovery", {})["propose"] = retry.text
+                    named = safe_parse(JSON_PREFIX + retry.text)
+                    record["recovered" if named else "parse_failures"].append("propose")
                 proposed = [mrf_codes.normalize(re.sub(r"^(?:CPT|HCPCS)\s*(?:CODE)?\s*#?:?\s*", "",
                                                        str(value).strip().upper()))
                             for value in [*(named.get("cpt_list") or []), *(named.get("hcpcs_list") or [])]]
@@ -870,7 +981,11 @@ class Runner:
                 record["errors"].append("decide: " + decision.error)
             decided = safe_parse(decision.text)
             if not decided:
-                record["parse_failures"].append("decide")
+                retry = yield (recovery_prompt(decision_prompt), RECOVERY_TOKENS)
+                record["latency_ms"]["decide"] += retry.latency_ms
+                record.setdefault("recovery", {})["decide"] = retry.text
+                decided = safe_parse(JSON_PREFIX + retry.text)
+                record["recovered" if decided else "parse_failures"].append("decide")
         # The model may override the retriever. This step used to keep only retrieved codes;
         # in the 12:07 v3 run that dropped 83 codes, 53 of them the correct one (95% of the
         # dropped codes on answer cases were right). Only text that is not shaped like a
@@ -972,9 +1087,14 @@ class Runner:
         }
         record["ner"] = {}
         record["ner_counts"] = {}
+        labels = entity_labels(target)
+        record["entities"] = entity_checks(case, labels, categorized, record["resolved"])
         for field_name in FIELD_ORDER:
+            # Both sides normalized: comparing the lower-cased prediction with the
+            # label's own casing ("upmc lititz" vs "Upmc Lititz") scored 0 on every
+            # v3/v4 run.
             predicted_set = {normalize_entity(value) for value in categorized[field_name]}
-            truth_set = set(target.get("canonical", {}).get(field_name, []))
+            truth_set = {normalize_entity(value) for value in labels[field_name] if value}
             record["ner"][field_name] = prf1_sets(predicted_set, truth_set)
             record["ner_counts"][field_name] = [len(predicted_set), len(truth_set),
                                                 len(predicted_set & truth_set)]
@@ -1146,6 +1266,13 @@ def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> 
             "false_price": ratio(sum(1 for record in abstain
                                      if record["rates"]["cited"] or record["rows_pred"]), len(abstain)),
         },
+        # extraction against the case's own hospital, payer and procedure (entity_checks)
+        "entities": {
+            name: {"n": len(checked := [record["entities"][name] for record in records
+                                        if record.get("entities", {}).get(name) is not None]),
+                   "correct": sum(1 for ok in checked if ok),
+                   "accuracy": ratio(sum(1 for ok in checked if ok), len(checked))}
+            for name in ("medical", "hospital", "insurer", "insurer_named")},
         "ner": {"per_field": ner_block,
                 "macro_f1": mean(value["f1"] for value in ner_block.values()),
                 "macro_f1_per_case": mean(value["f1_per_case"] for value in ner_block.values())},
@@ -1183,6 +1310,10 @@ def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> 
             "parse_failures_by_step": {
                 step: sum(1 for record in records if step in record["parse_failures"])
                 for step in ("intent", "extract", "propose", "decide", "answer")},
+            # replies with no JSON that the started-reply retry turned into one
+            "recovered_by_step": {
+                step: sum(1 for record in records if step in record.get("recovered", ()))
+                for step in ("propose", "decide")},
             # a stated-code case never calls decide, so a step's latency covers the cases that ran it
             "latency_ms": {step: {"mean": mean(record["latency_ms"][step] for record in records
                                                if step in record["latency_ms"]),
@@ -1256,6 +1387,13 @@ def format_report(report: Mapping[str, Any]) -> str:
     lines.append(f"  correct silence : {pct(report['abstention']['correct_silence'])}")
     lines.append(f"  quoted a price anyway: {pct(report['abstention']['false_price'])}")
     lines.append("")
+    lines.append("ENTITIES (each case's own hospital, payer and procedure)")
+    labels = {"medical": "procedure", "hospital": "hospital, resolved", "insurer": "payer, resolved",
+              "insurer_named": "payer named"}
+    for name, block in (report.get("entities") or {}).items():
+        lines.append(f"  {labels.get(name, name):<20} {block['correct']}/{block['n']}  "
+                     f"{pct(block['accuracy'])}")
+    lines.append("")
     lines.append("NER (micro over entity mentions)")
     for field_name, block in report["ner"]["per_field"].items():
         lines.append(f"  {field_name:<11} P {num(block['precision'])}  R {num(block['recall'])}  "
@@ -1277,6 +1415,7 @@ def format_report(report: Mapping[str, Any]) -> str:
     lines.append("OPS")
     lines.append(f"  cases with a parse failure: {pct(report['ops']['parse_failure_rate'])}")
     lines.append(f"  by step: {report['ops']['parse_failures_by_step']}")
+    lines.append(f"  recovered by the JSON retry: {report['ops'].get('recovered_by_step')}")
     if report["ops"].get("generation_error_cases"):
         lines.append(f"  GENERATION FAILED in {report['ops']['generation_error_cases']} case(s) "
                      "\u2014 not model errors: nothing was produced at all:")
