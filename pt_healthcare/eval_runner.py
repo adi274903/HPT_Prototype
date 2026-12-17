@@ -69,8 +69,8 @@ from .prompts import (
     build_proposal_prompt,
 )
 from . import mrf_codes, router
-from .vocabulary import (fill_hospitals_from_question, move_payers_out_of_hospitals,
-                         resolve_to_vocabulary)
+from .vocabulary import (ASK_FOR_HOSPITAL, fill_hospitals_from_question, fill_insurers_from_question,
+                         move_payers_out_of_hospitals, resolve_to_vocabulary)
 
 FIELD_ORDER = ("medical", "hospital", "insurer", "medication")
 
@@ -880,7 +880,8 @@ class Runner:
         raw_hospitals, raw_insurers = move_payers_out_of_hospitals(
             categorized["hospital"], categorized["insurer"], self.pricer.hospitals, self.pricer.payers)
         hospitals = resolve_to_vocabulary(raw_hospitals, self.pricer.hospitals)
-        insurers = resolve_to_vocabulary(raw_insurers, self.pricer.payers)
+        insurers = fill_insurers_from_question(
+            resolve_to_vocabulary(raw_insurers, self.pricer.payers), query, self.pricer.payers)
         hospitals = fill_hospitals_from_question(
             hospitals, query, self.pricer.hospitals, self.pricer.payers, insurers)
         record["resolved"] = {"hospital": hospitals, "insurer": insurers}
@@ -962,14 +963,20 @@ class Runner:
                 proposed = [code for code in dict.fromkeys(proposed) if code]
                 index_text = {code: self._index_text(code) for code in proposed}
                 priced_info = self.pricer.priced_codes()
+                siblings = mrf_codes.family_siblings(
+                    [*proposed, *ranked[:5]],
+                    lambda codes: {code: self._index_text(code) for code in codes}, priced_info)
                 merged = mrf_codes.merge_candidates(
-                    candidate_cpt + candidate_hcpcs, proposed, priced_info, index_text)
+                    candidate_cpt + candidate_hcpcs, proposed, priced_info, index_text, siblings)
                 record["proposal"] = {
                     "proposed": proposed,
                     "in_index": [code for code in proposed if index_text[code]],
                     "priced": [code for code in proposed if code in priced_info],
                     "agree_with_search": [code for code in proposed if code in retrieved],
                     "key_proposed": bool(set(proposed) & (truth_codes_mrf | truth_codes_all)),
+                    "siblings": sorted(siblings),
+                    "key_in_candidates": bool({item["code"] for item in merged}
+                                              & (truth_codes_mrf | truth_codes_all)),
                 }
                 merged_cpt, merged_hcpcs = mrf_codes.split_families(merged)
                 decision_context = {**decision_context, "cpt_candidates": merged_cpt,
@@ -1010,8 +1017,14 @@ class Runner:
         record["codes_pred"] = predicted_codes
 
         # 5. price lookup -----------------------------------------------------
-        rows = self.pricer.rows(predicted_codes, hospitals, insurers, substring_names=False)
-        rows_substring = self.pricer.rows(predicted_codes, hospitals, insurers, substring_names=True)
+        # No hospital, no price: across every hospital the rows are other people's
+        # rates (pipeline.run asks the same question).
+        ask_hospital = bool(predicted_codes) and not hospitals
+        record["asked_for_hospital"] = ask_hospital
+        rows = [] if ask_hospital else self.pricer.rows(
+            predicted_codes, hospitals, insurers, substring_names=False)
+        rows_substring = [] if ask_hospital else self.pricer.rows(
+            predicted_codes, hospitals, insurers, substring_names=True)
         predicted_rows = {str(row["row_id"]) for row in rows}
         predicted_rows_substring = {str(row["row_id"]) for row in rows_substring}
         record["rows_pred"] = sorted(predicted_rows)
@@ -1040,13 +1053,17 @@ class Runner:
         if stated:
             answer_output.update(source="question",
                                  not_in_index=[code for code in typed if code not in stated])
-        answer_prompt = build_answer_prompt(query, answer_output, answer_input)
-        answer = yield (
-            answer_prompt, config.max_new_tokens("answer", answer_prompt))
-        record["latency_ms"]["answer"] = answer.latency_ms
-        if answer.error:
-            record["errors"].append("answer: " + answer.error)
-        text = final_answer(answer.text)
+        if ask_hospital:
+            text = ASK_FOR_HOSPITAL
+            record["latency_ms"]["answer"] = 0.0
+        else:
+            answer_prompt = build_answer_prompt(query, answer_output, answer_input)
+            answer = yield (
+                answer_prompt, config.max_new_tokens("answer", answer_prompt))
+            record["latency_ms"]["answer"] = answer.latency_ms
+            if answer.error:
+                record["errors"].append("answer: " + answer.error)
+            text = final_answer(answer.text)
         if not text:
             record["parse_failures"].append("answer")
         record["answer"] = text
@@ -1103,7 +1120,8 @@ class Runner:
                                                 len(predicted_set & truth_set)]
         record["raw"] = {"intent": intent_completion.text, "extract": extraction.text,
                          "propose": proposal_text,
-                         "decide": None if stated else decision.text, "answer": answer.text}
+                         "decide": None if stated else decision.text,
+                         "answer": None if ask_hospital else answer.text}
         return record
 
 

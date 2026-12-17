@@ -514,9 +514,14 @@ def test_batched_run_matches_sequential_and_sends_one_call_per_round(tmp_path):
     assert batched == one_by_one
     # a stated-code case skips propose and decide, so it answers in round 3; the
     # model-route cases run four more rounds before answering: propose and decide,
-    # each followed by its JSON retry (the stub's empty reply holds no JSON)
-    n_model = sum(1 for record in batched if record["route"] == "model")
-    assert batched_client.batches == [5, 5, 5] + ([n_model] * 4 if n_model else []), \
+    # each followed by its JSON retry (the stub's empty reply holds no JSON). A case
+    # with a code but no hospital asks for one instead of calling the answer step.
+    model = [record for record in batched if record["route"] == "model"]
+    stated = [record for record in batched if record["route"] != "model"]
+    answering = lambda group: sum(1 for record in group if not record["asked_for_hospital"])
+    expected = [5, 5, len(model) + answering(stated)] + [len(model)] * 3 * bool(model)
+    expected += [answering(model)] if answering(model) else []
+    assert batched_client.batches == [n for n in expected if n], \
         "one call per round, every unfinished case in each"
 
 

@@ -18,7 +18,7 @@ and anything not shaped like a CPT or HCPCS Level II code (10-digit charge numbe
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
 
 # CPT: five digits, or four digits plus A (vaccines), F/T (Category II/III),
 # M (lab algorithms) or U (lab analyses). HCPCS Level II: a letter A-V plus four
@@ -161,19 +161,72 @@ def candidate_fields(info: Dict[str, Any]) -> Dict[str, Any]:
     return fields
 
 
+def _stem(text: str, words: int = 3) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", str(text).casefold())[:words])
+
+
+def family_siblings(
+    anchors: Iterable[str],
+    describe: Callable[[List[str]], Mapping[str, str]],
+    priced: Mapping[str, Mapping[str, Any]],
+    span: int = 20,
+    per_anchor: int = 4,
+) -> Dict[str, str]:
+    """Priced codes from the same descriptor family as each anchor: ``{code: text}``.
+
+    The search ranks by similarity of whole descriptors, so the code next to the
+    right one often stands in for it: "chest x-ray, just one front view" retrieved
+    71048 (4 or more views) and never 71045 (single view); "without and then with
+    contrast" retrieved 70551 and 70552 and never 70553. All 13 code misses on the
+    2026-12-17 v4 run were of this kind, the key code absent from the candidates.
+    CPT numbers a family's variants next to each other under one stem
+    ("Radiologic examination, chest", "Arthroscopy, knee, surgical"), so for each
+    5-digit anchor this adds the nearest priced codes within ``span`` whose
+    descriptor opens with the same three words. ``describe`` maps codes to their
+    index descriptor ("" when the index lacks one).
+    """
+    anchors = [code for code in dict.fromkeys(normalize(a) for a in anchors) if code.isdigit()]
+    if not anchors:
+        return {}
+
+    nearby = {anchor: [f"{int(anchor) + step:05d}" for offset in range(1, span + 1)
+                       for step in (-offset, offset) if 0 < int(anchor) + step <= 99999]
+              for anchor in anchors}
+    wanted = sorted({code for codes in nearby.values() for code in codes if code in priced}
+                    | set(anchors))
+    text = {code: str(value or "") for code, value in describe(wanted).items()}
+
+    found: Dict[str, str] = {}
+    for anchor in anchors:
+        stem = _stem(text.get(anchor, ""))
+        if not stem:
+            continue
+        kept = 0
+        for code in nearby[anchor]:
+            if kept >= per_anchor:
+                break
+            if code in priced and text.get(code) and _stem(text[code]) == stem:
+                kept += 1
+                if code not in anchors:
+                    found.setdefault(code, text[code])
+    return found
+
+
 def merge_candidates(
     searched: Iterable[Mapping[str, Any]],
     proposed: Iterable[str],
     priced: Mapping[str, Mapping[str, Any]],
     index_text: Mapping[str, str],
+    siblings: Optional[Mapping[str, str]] = None,
 ) -> List[Dict[str, Any]]:
     """One candidate list from the search and the model's own codes, for consensus.
 
     ``searched`` are the (already priced-narrowed) search candidates, ``proposed``
     the codes the model named before seeing them, ``index_text`` the index
     descriptor of each proposed code ("" when the index does not hold it: such a
-    code is dropped as made up). Each entry says where it came from -- "search",
-    "model", or "search+model" when both found it -- and carries the price-file
+    code is dropped as made up), ``siblings`` codes from the same family as those
+    (family_siblings). Each entry says where it came from -- "search", "model",
+    "search+model" when both found it, or "family" -- and carries the price-file
     context. A proposed code the price file does not price stays in the list with
     ``hospitals`` 0, so the right code can still win and answer "no published
     price". Sorted by code: position must carry no meaning.
@@ -201,6 +254,14 @@ def merge_candidates(
         if not text:
             continue  # not in the index: a made-up or retired code
         entry = {"code": code, "family": family(code), "source": "model", "text": text}
+        info = priced.get(code)
+        entry.update(candidate_fields(info) if info else {"hospitals": 0})
+        merged[code] = entry
+
+    for code, text in (siblings or {}).items():
+        if code in merged or not text:
+            continue
+        entry = {"code": code, "family": family(code), "source": "family", "text": str(text)}
         info = priced.get(code)
         entry.update(candidate_fields(info) if info else {"hospitals": 0})
         merged[code] = entry

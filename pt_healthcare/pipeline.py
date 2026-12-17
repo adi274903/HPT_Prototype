@@ -26,9 +26,11 @@ from .parsing import parse_json_output, split_reasoning
 from .pricing import sql_answer
 from .utils import clean_list
 from .vocabulary import (
+    ASK_FOR_HOSPITAL,
     column_vocabulary,
     drop_placeholders,
     fill_hospitals_from_question,
+    fill_insurers_from_question,
     move_payers_out_of_hospitals,
     resolve_to_vocabulary,
 )
@@ -157,7 +159,21 @@ class HealthcarePricingPipeline:
                 for record in frame.to_dict(orient="records"):
                     index_text[str(record["code"]).upper()] = str(record.get("text") or "")
 
-        merged = mrf_codes.merge_candidates(searched, proposed, self.priced_codes(), index_text)
+        def describe(codes):
+            text = {code: known[code] for code in codes if code in known}
+            missing = [code for code in codes if code not in text]
+            if not missing:
+                return text
+            cpt_found, hcpcs_found, _, _ = self._lookup_stated(missing)
+            for frame in (cpt_found, hcpcs_found):
+                for record in frame.to_dict(orient="records"):
+                    text[str(record["code"]).upper()] = str(record.get("text") or "")
+            return text
+
+        anchors = [*proposed, *[str(item.get("code", "")).upper() for item in searched[:5]]]
+        siblings = mrf_codes.family_siblings(anchors, describe, self.priced_codes())
+        merged = mrf_codes.merge_candidates(searched, proposed, self.priced_codes(), index_text,
+                                            siblings)
         log(f"Model proposed: {proposed}; in the index: "
             f"{[code for code in proposed if index_text.get(code)]}; agrees with the search: "
             f"{[code for code in proposed if code in known]}")
@@ -505,7 +521,9 @@ class HealthcarePricingPipeline:
             self.payer_names(),
         )
         # 4. A question that opens on the bare facility name ("Cole quoted me...")
-        #    often comes back with no hospital at all; read it from the text.
+        #    often comes back with no hospital at all; read it from the text. The
+        #    same for a payer name the model mangled.
+        insurers = fill_insurers_from_question(insurers, user_query, self.payer_names())
         hospitals = fill_hospitals_from_question(
             hospitals, user_query, self.hospital_names(), self.payer_names(), insurers,
         )
@@ -573,6 +591,34 @@ class HealthcarePricingPipeline:
                 "route": route,
                 "total_seconds": total_time,
                 "stopped": "nothing_to_filter",
+            }
+
+        # ---------------------------------------------------------
+        # Guard: a code but no hospital. Every hospital's rate for it would come
+        # back, and the answer would quote one of them as the user's price.
+        # ---------------------------------------------------------
+        if (output["cpt_list"] or output["hcpcs_list"]) and not hospitals:
+            log("\nNO PRICE ANSWER — no hospital named; asking for one.")
+            return {
+                "categorized": categorized,
+                "cpt_candidates": cpt_candidates,
+                "hcpcs_candidates": hcpcs_candidates,
+                "output": output,
+                "code_plausible": {
+                    "matches": self.mrf_data.iloc[0:0].copy(),
+                    "price_summary": self.mrf_data.iloc[0:0].copy(),
+                    "match_count": 0,
+                    "filters_used": {
+                        "cpt_codes": output["cpt_list"],
+                        "hcpcs_codes": output["hcpcs_list"],
+                        "insurers": insurers,
+                        "hospitals": hospitals,
+                    },
+                },
+                "answer": ASK_FOR_HOSPITAL,
+                "route": route,
+                "total_seconds": time.perf_counter() - pipeline_start,
+                "stopped": "no_hospital",
             }
 
         code_plausible = sql_answer(

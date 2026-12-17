@@ -228,7 +228,8 @@ Each candidate has:
 - "billed_as": how the hospitals describe it in their price file.
 - "hospitals": how many hospitals publish a price for it (0 = none).
 - "source": "search" (found by the search), "model" (named from memory before
-  seeing the list) or "search+model" (both agree).
+  seeing the list), "search+model" (both agree) or "family" (a neighbouring code
+  of the same kind, added so the exact variant can be compared).
 
 Return ONLY one complete JSON object. No thought, explanation, Markdown, or text outside JSON.
 
@@ -237,6 +238,9 @@ Rules:
   body part, the same action (repair is not removal; diagnostic is not with
   biopsy), the same approach. Never choose a code because it is first.
 - "search+model" is strong evidence, but only if the description also matches.
+- Variants differ in the details: the number of views, with or without contrast
+  (or without and then with), one side or both, screening or diagnostic. Choose
+  the candidate whose "text" states the same details as the query.
 - If two codes describe the same service, choose the one whose "billed_as"
   matches the procedure and that more hospitals price.
 - A code with "hospitals": 0 has no published price. Choose it only if it is

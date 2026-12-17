@@ -36,6 +36,15 @@ from typing import Any, Iterable, List, Optional, Sequence
 #: Values we never want to offer as an entity.
 _PLACEHOLDERS = {"nan", "none", "null", "n/a", "-", ""}
 
+#: The reply when no hospital is known. Rates differ by hospital (one code is priced
+#: at up to 30 of them), so a figure without one is somebody else's price; the v4
+#: answer key expects a clarifying question here (B1 "clarify").
+ASK_FOR_HOSPITAL = (
+    "Negotiated rates are set hospital by hospital, so I need to know which "
+    "hospital or facility you are going to before I can give a price. Which one "
+    "is it? If you know your insurance plan, include that too."
+)
+
 #: Keep the prompt bounded; a real MRF has tens of these, not thousands.
 DEFAULT_LIMIT = 300
 
@@ -291,6 +300,44 @@ def fill_hospitals_from_question(
 
     named = hospitals_named_in(question, hospital_vocabulary, payer_vocabulary, insurers)
     return named or list(hospitals)
+
+
+def payers_named_in(question: str, payer_vocabulary: Sequence[str]) -> List[str]:
+    """Payers the question names, read from its text: the longest names first.
+
+    The fallback for a payer the model mangled. "Coventry/First Health Commercial"
+    came back as "First Health Commercial", which neither contains nor sits inside
+    "Coventry/First Health", so the payer filter matched nothing (the one A0 miss on
+    the 2026-12-17 v4 run). A shorter name inside a longer one already taken
+    ("Aetna" inside "Aetna of PA") does not count twice.
+    """
+    if not question or not payer_vocabulary:
+        return []
+
+    taken: List[tuple] = []
+    found: List[tuple] = []
+    for entry in sorted({entry for entry in payer_vocabulary if entry.strip()}, key=len, reverse=True):
+        pattern = rf"(?<!\w){re.escape(entry.strip())}(?!\w)"
+        for hit in re.finditer(pattern, question, flags=re.IGNORECASE):
+            span = hit.span()
+            if any(span[0] < end and start < span[1] for start, end in taken):
+                continue
+            taken.append(span)
+            found.append((span[0], entry))
+            break
+
+    return [entry for _, entry in sorted(found)]
+
+
+def fill_insurers_from_question(
+    insurers: Sequence[str], question: str, payer_vocabulary: Sequence[str],
+) -> List[str]:
+    """Resolved payers, or the ones the question names when none resolved."""
+    keys = {entry.casefold() for entry in payer_vocabulary}
+    if any(value.casefold() in keys for value in insurers):
+        return list(insurers)
+
+    return payers_named_in(question, payer_vocabulary) or list(insurers)
 
 
 def move_payers_out_of_hospitals(

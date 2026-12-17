@@ -226,13 +226,31 @@ def test_category_words_and_near_misses_are_fixed_before_filtering():
         },
     )
 
-    pipeline.run("colonoscopy", verbose=False)
+    result = pipeline.run("colonoscopy", verbose=False)
 
-    _, _, code_plausible = engine.answer_args
-    filters = code_plausible["filters_used"]
+    filters = result["code_plausible"]["filters_used"]
 
     assert filters["hospitals"] == []
-    assert filters["insurers"] == ["upmc health plan"]
+    assert [name.casefold() for name in filters["insurers"]] == ["upmc health plan"]
+    # with the placeholder gone no hospital is left, so it asks for one
+    assert result["stopped"] == "no_hospital"
+    assert engine.answer_args is None
+
+
+def test_a_code_without_a_hospital_asks_for_the_hospital():
+    """Rates differ by hospital: a code priced across all of them is not the user's price."""
+    from pt_healthcare.vocabulary import ASK_FOR_HOSPITAL
+
+    pipeline, _, engine = make_pipeline(
+        {"use_codes": "cpt", "cpt_list": ["77065"], "hcpcs_list": []},
+        categorization={"medical": ["mammogram"], "hospital": [], "insurer": ["Aetna"],
+                        "medication": []},
+    )
+
+    result = pipeline.run("How much is a diagnostic mammogram with Aetna?", verbose=False)
+
+    assert result["stopped"] == "no_hospital"
+    assert result["answer"] == ASK_FOR_HOSPITAL
 
 
 def test_nothing_to_price_means_no_price_answer_and_no_step_seven():

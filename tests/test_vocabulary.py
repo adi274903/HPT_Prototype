@@ -6,7 +6,9 @@ from pt_healthcare.vocabulary import (
     column_vocabulary,
     drop_placeholders,
     fill_hospitals_from_question,
+    fill_insurers_from_question,
     hospitals_named_in,
+    payers_named_in,
     move_payers_out_of_hospitals,
     resolve_to_vocabulary,
 )
@@ -203,6 +205,21 @@ def test_fill_keeps_a_resolved_hospital_and_replaces_an_unresolved_one():
     assert fill_hospitals_from_question([], "What does an MRI cost?", HOSPITALS) == []
 
 
+def test_a_mangled_payer_is_read_from_the_question():
+    """The one A0 miss on 2026-12-17: "Coventry/First Health Commercial" came back as
+    "First Health Commercial", which matched no payer."""
+    payers = ["Aetna", "Aetna of PA", "Coventry/First Health", "First Health"]
+    question = "CPT 70553 at Upmc St Margaret, Coventry/First Health Commercial: what price?"
+
+    assert payers_named_in(question, payers) == ["Coventry/First Health"]
+    assert fill_insurers_from_question(["First Health Commercial"], question, payers) == [
+        "Coventry/First Health"]
+    # a resolved payer stays; the longer name wins over one inside it
+    assert fill_insurers_from_question(["Aetna"], "under Aetna of PA", payers) == ["Aetna"]
+    assert payers_named_in("under Aetna of PA Medicare", payers) == ["Aetna of PA"]
+    assert fill_insurers_from_question([], "What does an MRI cost?", payers) == []
+
+
 def test_resolve_without_a_vocabulary_passes_values_through():
     assert resolve_to_vocabulary(["Highmark Plan"], []) == ["Highmark Plan"]
 
@@ -224,3 +241,27 @@ def test_vocabulary_block_is_gone():
 
     assert not hasattr(vocabulary, "vocabulary_block")
     assert hasattr(vocabulary, "resolve_to_vocabulary")
+
+
+def test_family_siblings_add_the_neighbouring_variants_of_a_code():
+    """71048 (4+ views) stood in for 71045 (single view), and 71045 never reached
+    the decision: all 13 code misses on 2026-12-17 were a missing variant."""
+    from pt_healthcare import mrf_codes
+
+    index = {"71045": "Radiologic examination, chest; single view",
+             "71046": "Radiologic examination, chest; 2 views",
+             "71048": "Radiologic examination, chest; 4 or more views",
+             "71050": "Radiologic examination, chest, unrelated stem? no",
+             "71250": "Computed tomography, thorax; without contrast material",
+             "71060": "Bronchography, bilateral"}
+    priced = {code: {"n_hospitals": 3} for code in ("71045", "71046", "71048", "71060", "71250")}
+    describe = lambda codes: {code: index.get(code, "") for code in codes}
+
+    siblings = mrf_codes.family_siblings(["71048"], describe, priced)
+    assert set(siblings) == {"71045", "71046"}          # same stem, priced
+    assert mrf_codes.family_siblings(["J1100"], describe, priced) == {}   # HCPCS: no numbering families
+
+    merged = mrf_codes.merge_candidates(
+        [{"code": "71048", "text": index["71048"]}], [], priced, {}, siblings)
+    assert [(c["code"], c["source"]) for c in merged] == [
+        ("71045", "family"), ("71046", "family"), ("71048", "search")]
