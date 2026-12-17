@@ -53,7 +53,8 @@ def build_categorizer_prompt(user_query: str) -> str:
     - Copy the query's own wording for each entity.
     - For medical, copy the whole phrase, not just the service name: keep what is
       done (biopsy, remove a growth, stop bleeding), the body part, contrast, views,
-      sides and any stated code.
+      sides, how it is reached (through the nose), what is used (a graft) and any
+      stated code.
     - Use an empty list when a category has nothing in it.
     - Never emit a bare category word: "hospital", "clinic", "doctor", "provider",
       "insurance" or "my plan" are not entities. A query asking which hospital to
@@ -137,6 +138,9 @@ Rules:
   most likely first. At most 3 codes in total.
 - If you are not sure of a code, leave it out. Empty lists are a valid answer.
 - Everyday wording for a real procedure is normal; give that procedure's code.
+- Everyday names: an "upper scope" or "upper endoscopy" is an
+  esophagogastroduodenoscopy (EGD), not an esophagoscopy, unless only the
+  esophagus is named; a "knee scope" is a knee arthroscopy.
 - Read the Query too: the Procedure line is a summary and can leave out a detail
   (how the procedure is done, what is used, where) that changes the code.
 - If the procedure as asked does not exist, return empty lists: for example a real
@@ -259,6 +263,9 @@ Rules:
 - A code with "hospitals": 0 has no published price. Choose it only if it is
   clearly the right code; the answer will then say no price is published.
 - A code the query states is the right code.
+- Everyday names: an "upper scope" or "upper endoscopy" is an
+  esophagogastroduodenoscopy (EGD), not an esophagoscopy, unless only the
+  esophagus is named; a "knee scope" is a knee arthroscopy.
 - Read the Query too: the Procedure line is a summary and can leave out a detail
   (how the procedure is done, what is used, where) that changes the code.
 - Every word that says which kind of procedure was asked (technique, device,
