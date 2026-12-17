@@ -1200,7 +1200,7 @@ class Runner:
                                                 len(predicted_set & truth_set)]
         record["raw"] = {"intent": intent_completion.text, "extract": extraction.text,
                          "propose": proposal_text,
-                         "decide": None if stated else decision.text,
+                         "decide": None if fixed else decision.text,
                          "answer": None if ask_hospital else answer.text}
         return record
 
