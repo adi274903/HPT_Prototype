@@ -535,3 +535,34 @@ def test_a_pick_that_describes_the_procedure_is_priced_despite_an_empty_proposal
 
     assert "stopped" not in result
     assert result["output"]["cpt_list"] == ["77065"]
+
+
+
+def test_a_quoted_descriptor_skips_retrieval_and_decision():
+    # the question spells out 77065's index descriptor word for word
+    pipeline, retriever, engine = make_pipeline({"use_codes": "none"})
+    engine = NoDecideEngine(engine.categorization, engine.decision)
+    pipeline.engine = engine
+    pipeline._catalog = lambda: {"CPT": {"77065": "Diagnostic mammography, unilateral, including CAD"}}
+
+    result = pipeline.run(
+        "Diagnostic mammography, unilateral, including CAD at UPMC Presbyterian with UPMC Health Plan?",
+        verbose=False)
+
+    assert result["route"] == "stated_description"
+    assert result["output"]["cpt_list"] == ["77065"]
+    assert "source" not in result["output"], "the user typed no code"
+    assert not [c for c in retriever.calls if c[0] in ("cpt", "hcpcs")]
+
+
+def test_a_guidance_add_on_is_not_priced_as_the_procedure():
+    pipeline, retriever, _ = make_pipeline({"use_codes": "cpt", "cpt_list": ["77065", "76942"],
+                                            "hcpcs_list": []})
+    retriever._cpt = pd.concat([cpt_candidates(), pd.DataFrame(
+        [{"rank": 3, "score": 0.5, "code": "76942", "text": "Ultrasound guidance for biopsy"}])],
+        ignore_index=True)
+    retriever.known = {**FakeRetriever.known, "76942": "Ultrasound guidance for biopsy"}
+
+    result = pipeline.run("mammogram with a needle biopsy at UPMC Presbyterian", verbose=False)
+
+    assert result["output"]["cpt_list"] == ["77065"]

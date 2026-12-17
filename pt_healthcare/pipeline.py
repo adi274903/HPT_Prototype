@@ -16,6 +16,7 @@ same pipeline works in a notebook, a CLI or a test.
 
 from __future__ import annotations
 
+import re
 import time
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
@@ -143,6 +144,34 @@ class HealthcarePricingPipeline:
             texts += [info.get("mrf_description") or "" for info in self.priced_codes().values()]
             self._vocabulary = code_support.vocabulary(texts)
         return self._vocabulary
+
+    def _catalog(self):
+        """The shipped index export (eval_dataset/code_catalog.json.gz), or None."""
+        if getattr(self, "_catalog_cache", None) is None:
+            from .eval_runner import catalog_from_dataset
+
+            self._catalog_cache = catalog_from_dataset() or {}
+        return self._catalog_cache or None
+
+    def _billing_documents(self):
+        """The word set of each index descriptor and billing description, or None."""
+        if getattr(self, "_documents", None) is None:
+            catalog = self._catalog()
+            if not catalog:
+                return None
+            texts = [text for family_codes in catalog.values() for text in family_codes.values()]
+            texts += [info.get("mrf_description") or "" for info in self.priced_codes().values()]
+            self._documents = [set(re.findall(r"[a-z0-9]+", str(text).lower())) for text in texts if text]
+        return self._documents
+
+    def _quoted_descriptor_codes(self, user_query: str) -> Dict[str, str]:
+        """Priced codes whose index descriptor the question quotes (mrf_codes)."""
+        catalog = self._catalog()
+        if not catalog:
+            return {}
+        if getattr(self, "_descriptors", None) is None:
+            self._descriptors = mrf_codes.descriptor_index(catalog)
+        return mrf_codes.quoted_descriptor_codes(user_query, self._descriptors, self.priced_codes())
 
     # ------------------------------------------------------------------
     def _index_texts(self, codes, known=None):
@@ -333,10 +362,20 @@ class HealthcarePricingPipeline:
 
         route = "model" if stated_cpt.empty and stated_hcpcs.empty else "stated_code"
 
+        # No typed code, but the question quotes a code's index descriptor word for
+        # word ("revision or replacement, knee joint"): that names the code as surely.
+        if route == "model" and not typed:
+            quoted = self._quoted_descriptor_codes(user_query)
+            if quoted:
+                stated_cpt, stated_hcpcs, _, lookup_seconds = self._lookup_stated(sorted(quoted))
+                if not (stated_cpt.empty and stated_hcpcs.empty):
+                    route = "stated_description"
+                    log(f"\nThe question quotes the descriptor of {sorted(quoted)}")
+
         if typed and route == "model":
             log(f"\nStated codes not in the code index: {unknown} — selecting codes by retrieval")
 
-        if route == "stated_code":
+        if route in ("stated_code", "stated_description"):
             # Same STEP and timing lines as the normal path: the UI parses them.
             log("\n" + "=" * 80)
             log("STEP 2/7 — Checking stated CPT codes in the code index (retrieval skipped)")
@@ -373,6 +412,9 @@ class HealthcarePricingPipeline:
                 "source": "question",
                 "not_in_index": unknown,
             }
+            if route == "stated_description":  # named by the descriptor, not typed
+                output.pop("source")
+                output.pop("not_in_index")
 
             log("\nDecision completed in 0.00s")
             log("Unvalidated decision:")
@@ -477,6 +519,16 @@ class HealthcarePricingPipeline:
                     output.update(use_codes="none", cpt_list=[], hcpcs_list=[],
                                   no_matching_code=unknown)
 
+            # A hyphenated technique word whose halves no billing description uses
+            # together ("standing-wave") is invented (code_support.invented_compounds).
+            documents = self._billing_documents() if chosen and config.no_code_guard() else None
+            if documents and categorized.get("medical") and (output.get("cpt_list") or output.get("hcpcs_list")):
+                invented = code_support.invented_compounds(categorized["medical"], documents)
+                if invented:
+                    log(f"No billing description puts {invented} together: no such procedure. Codes dropped.")
+                    output.update(use_codes="none", cpt_list=[], hcpcs_list=[],
+                                  no_matching_code=invented)
+
         # ---------------------------------------------------------
         # 5. Validate codes
         # ---------------------------------------------------------
@@ -524,6 +576,17 @@ class HealthcarePricingPipeline:
             if combined != output["cpt_list"]:
                 log(f"Without-then-with contrast asked: {output['cpt_list']} -> {combined}")
                 output["cpt_list"] = combined
+            # an imaging-guidance add-on is priced with its procedure, never as it;
+            # validated codes are candidates, so their descriptors are at hand
+            described = {str(item.get("code", "")).strip().upper(): str(item.get("text") or "")
+                         for frame in (cpt_candidates, hcpcs_candidates)
+                         for item in frame.to_dict(orient="records")}
+            picked = output["cpt_list"] + output["hcpcs_list"]
+            kept = set(mrf_codes.drop_guidance(
+                picked, lambda codes: {code: described.get(code, "") for code in codes}))
+            if kept != set(picked):
+                log(f"Guidance add-on dropped: {sorted(set(output['cpt_list']) - kept)}")
+                output["cpt_list"] = [code for code in output["cpt_list"] if code in kept]
 
         rejected_cpt = [
             code for code in requested_cpt if code.upper() not in retrieved_cpt_codes
