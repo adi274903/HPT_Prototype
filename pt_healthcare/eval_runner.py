@@ -774,6 +774,8 @@ class Runner:
     # consensus only: drop the decision's codes when the proposal named none and the
     # chosen codes do not describe the procedure (code_support.no_matching_code).
     no_code_guard: bool = True
+    # eval_id -> the asked plan's negotiated rate (load_key_rates), for answer_outcome
+    key_rates: Optional[Dict[str, float]] = None
 
     def _index_text(self, code: str) -> str:
         """The index descriptor for ``code``, "" when the index does not hold it."""
@@ -1127,6 +1129,8 @@ class Runner:
                                            and not (predicted_rows & truth_rows)),
             "hallucinated": unknown,
         }
+        record["outcome"] = answer_outcome(record, truth_codes_mrf | truth_codes_all,
+                                           (self.key_rates or {}).get(str(case["eval_id"])))
         record["ner"] = {}
         record["ner_counts"] = {}
         labels = entity_labels(target)
@@ -1145,6 +1149,21 @@ class Runner:
                          "decide": None if stated else decision.text,
                          "answer": None if ask_hospital else answer.text}
         return record
+
+
+def _outcome_block(records: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+    scored = [record for record in records if record.get("outcome")]
+    by_subtype: Dict[str, Dict[str, int]] = {}
+    for record in scored:
+        entry = by_subtype.setdefault(str(record.get("subtype") or "?"), {"n": 0, "correct": 0})
+        entry["n"] += 1
+        entry["correct"] += record["outcome"] in CORRECT_OUTCOMES
+    counts: Dict[str, int] = {}
+    for record in scored:
+        counts[record["outcome"]] = counts.get(record["outcome"], 0) + 1
+    correct = sum(entry["correct"] for entry in by_subtype.values())
+    return {"n": len(scored), "correct": correct, "accuracy": ratio(correct, len(scored)),
+            "by_subtype": dict(sorted(by_subtype.items())), "counts": counts}
 
 
 def _by_route(records: Sequence[Mapping[str, Any]]) -> Dict[str, List[Mapping[str, Any]]]:
@@ -1216,6 +1235,57 @@ def ceiling_dice(records: Sequence[Mapping[str, Any]]) -> Optional[float]:
         best = min(k, key)
         values.append(2 * best / (k + key))
     return mean(values)
+
+
+CORRECT_OUTCOMES = ("correct price", "silent")
+
+
+def answer_outcome(record: Mapping[str, Any], key_codes: Iterable[str],
+                   key_rate: Optional[float]) -> str:
+    """What the user got, scored like the v4 report's "grounded" rule.
+
+    A case that should be answered (keyed rows) is correct when the key code was
+    picked, the returned rows hold the asked plan's negotiated rate (``key_rate``,
+    pt_eval_*_meta.jsonl "rate"), and every $ figure in the answer lies within the
+    low-high of the returned rates and cash prices. The first failing step names
+    the outcome. A case that should not be priced (clarify, abstain) is correct
+    when the answer quotes no figure. Matches are to the cent.
+    """
+    cited = list((record.get("rates") or {}).get("cited") or [])
+    if not record.get("n_rows_gt"):
+        return "quoted a price" if cited else "silent"
+    if not {str(code) for code in key_codes} & {str(code) for code in record.get("codes_pred") or []}:
+        return "code missed"
+    cents = lambda value: round(float(value) * 100)
+    rates = [value for value in record.get("rates_pred") or [] if value is not None]
+    if key_rate is None or cents(key_rate) not in {cents(value) for value in rates}:
+        return "price not returned"
+    returned = [cents(value) for value in rates + [v for v in record.get("cash_pred") or [] if v is not None]]
+    if not cited or not all(min(returned) <= cents(value) <= max(returned) for value in cited):
+        return "answer missed the price"
+    return "correct price"
+
+
+def load_key_rates(*directories: Any) -> Dict[str, float]:
+    """``{eval_id: rate}`` from the pt_eval_*_meta.jsonl files in ``directories``: the
+    asked plan's own negotiated rate, which answer_outcome checks the rows for.
+
+    The first directory wins, and within one the newest version: v2 reuses eval_ids
+    with other rates (45378_000060_A1 is 2250.0 in v2, 2300.0 in v3/v4), so the
+    dataset's own meta file, staged beside its cases, must come first."""
+    def version(path: Path) -> int:
+        found = re.search(r"pt_eval_v(\d+)", path.name)
+        return int(found.group(1)) if found else -1
+
+    rates: Dict[str, float] = {}
+    for directory in directories:
+        if directory is None or not Path(directory).is_dir():
+            continue
+        for path in sorted(Path(directory).glob("pt_eval_*_meta.jsonl"), key=version, reverse=True):
+            for row in load_jsonl(path):
+                if row.get("eval_id") and row.get("rate") is not None:
+                    rates.setdefault(str(row["eval_id"]), float(row["rate"]))
+    return rates
 
 
 def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> Dict[str, Any]:
@@ -1317,6 +1387,8 @@ def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> 
                                        if record.get("no_code_guard") and record["n_rows_gt"]),
             },
         },
+        # what the user got: the v4 report's outcome, per subtype (answer_outcome)
+        "outcomes": _outcome_block(records),
         # extraction against the case's own hospital, payer and procedure (entity_checks)
         "entities": {
             name: {"n": len(checked := [record["entities"][name] for record in records
@@ -1434,6 +1506,15 @@ def format_report(report: Mapping[str, Any]) -> str:
     lines.append(f"  right number, wrong row          : {report['rates']['right_number_wrong_row']}")
     lines.append(f"  hallucinated figures             : {report['rates']['hallucinated_figures']}")
     lines.append("")
+    outcomes = report.get("outcomes") or {}
+    if outcomes.get("n"):
+        lines.append(f"ANSWER ACCURACY (correct price, or silence when it should not price)")
+        lines.append(f"  overall : {outcomes['correct']}/{outcomes['n']}  {pct(outcomes['accuracy'])}")
+        lines.append("  " + "  ".join(f"{name} {entry['correct']}/{entry['n']}"
+                                      for name, entry in outcomes["by_subtype"].items()))
+        lines.append("  " + ", ".join(f"{name} {count}" for name, count in
+                                      sorted(outcomes["counts"].items(), key=lambda kv: -kv[1])))
+        lines.append("")
     lines.append(f"ABSTENTION (n={report['abstention']['n']})")
     lines.append(f"  correct silence : {pct(report['abstention']['correct_silence'])}")
     lines.append(f"  quoted a price anyway: {pct(report['abstention']['false_price'])}")
@@ -1887,7 +1968,9 @@ def evaluate(
                         priced_codes=pricer.priced_codes() if candidates == "priced" else None,
                         candidate_depth=config_module.candidate_depth(),
                         decide_mode=decide_mode, catalog=catalog,
-                        no_code_guard=config_module.no_code_guard())
+                        no_code_guard=config_module.no_code_guard(),
+                        key_rates=load_key_rates(
+                            dataset_dir, Path(__file__).resolve().parent.parent / "eval_dataset"))
 
         out_path = Path(out)
         previous = [] if fresh else (load_jsonl(out_path) if out_path.exists() else [])

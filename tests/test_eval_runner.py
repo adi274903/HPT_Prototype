@@ -1004,3 +1004,38 @@ def test_the_no_code_guard_can_be_turned_off(tmp_path, monkeypatch):
 
     assert record["codes_pred"] == ["77065"]
     assert "no_code_guard" not in record
+
+
+def test_answer_outcome_follows_the_v4_report_rule():
+    from pt_healthcare.eval_runner import answer_outcome
+
+    base = {"n_rows_gt": 2, "codes_pred": ["71045"], "rates_pred": [80.0, 120.5],
+            "cash_pred": [60.0], "rates": {"cited": [120.5]}}
+
+    assert answer_outcome(base, {"71045"}, 120.5) == "correct price"
+    assert answer_outcome({**base, "codes_pred": ["71048"]}, {"71045"}, 120.5) == "code missed"
+    assert answer_outcome(base, {"71045"}, 99.0) == "price not returned"
+    assert answer_outcome({**base, "rates": {"cited": [500.0]}}, {"71045"}, 120.5) == \
+        "answer missed the price"
+    assert answer_outcome({**base, "rates": {"cited": []}}, {"71045"}, 120.5) == \
+        "answer missed the price"
+    # should not be priced: silence is the right answer
+    assert answer_outcome({"n_rows_gt": 0, "rates": {"cited": []}}, set(), None) == "silent"
+    assert answer_outcome({"n_rows_gt": 0, "rates": {"cited": [9.0]}}, set(), None) == "quoted a price"
+
+
+def test_key_rates_load_from_the_meta_files(tmp_path):
+    from pt_healthcare.eval_runner import load_key_rates
+
+    (tmp_path / "pt_eval_v4_meta.jsonl").write_text(
+        '{"eval_id": "a", "rate": 12.5}\n{"eval_id": "b", "rate": null}\n')
+
+    assert load_key_rates(tmp_path, None) == {"a": 12.5}
+
+    # the newest version wins inside a directory, the first directory wins overall
+    (tmp_path / "pt_eval_v2_meta.jsonl").write_text('{"eval_id": "a", "rate": 99.0}\n')
+    assert load_key_rates(tmp_path) == {"a": 12.5}
+    staged = tmp_path / "stage"
+    staged.mkdir()
+    (staged / "pt_eval_v2_meta.jsonl").write_text('{"eval_id": "a", "rate": 7.0}\n')
+    assert load_key_rates(staged, tmp_path) == {"a": 7.0}
