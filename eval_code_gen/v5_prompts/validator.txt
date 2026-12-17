@@ -1,0 +1,34 @@
+You review questions that will be used to test a hospital price-lookup assistant. Each question was written from a template to sound like something a patient might type into a chat box. You judge the question only. You do not answer it.
+
+Question:
+"""{query}"""
+
+Do three things.
+
+1. Naturalness, an integer from 1 to 5:
+   5 = reads like a real person wrote it
+   4 = natural, with small stiffness
+   3 = understandable but clearly template-like
+   2 = awkward: broken grammar, odd word order, or a repeated phrase
+   1 = a person would not write this
+   Score the wording, not the topic. Exact insurance plan names, hospital names and billing codes are expected and are not a fault. Precise medical terms are not a fault either.
+
+2. Flags: zero or more of these labels, and only these:
+   "awkward_grammar", "template_like", "duplicated_phrase", "garbled_name",
+   "contains_price", "multiple_questions", "not_a_question", "unclear_service",
+   "unclear_hospital", "unclear_insurer"
+   Then explain your score in one short sentence.
+
+3. Read the facts back, exactly as the question states them. Use null when the question does not state one:
+   hospital: the hospital or facility named, as written
+   insurer: the insurance company named, as written
+   plan: the plan or product named after the insurer (for example "Commercial" or "Medicare Advantage"), as written
+   cpt_code: a five-character billing code if one appears, else null
+   asks_for_price: true if the person wants a price, rate or cost
+
+4. Which service is the patient asking about? Options:
+{options}
+   Answer with one letter. Answer "none" if no option fits and "unclear" if you cannot tell.
+
+Reply with JSON only, in this shape:
+{{"naturalness": 4, "flags": [], "explanation": "...", "hospital": "...", "insurer": "...", "plan": "...", "cpt_code": null, "asks_for_price": true, "service_choice": "A"}}
