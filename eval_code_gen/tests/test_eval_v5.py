@@ -313,3 +313,11 @@ def test_score_set_caches_and_reports(snapshot, built, monkeypatch, tmp_path):
     recs = [json.loads(l) for l in (target / "v5_quality.jsonl").read_text().splitlines()]
     a0 = next(r for r in recs if r["subtype"] == "A0")["validator"]
     assert a0["naturalness_raw"] == 2 and a0["naturalness"] == 3 and a0["floored"]
+
+
+def test_nickname_candidates_reject_fragments_and_state_names():
+    assert v5.nickname_candidates("Renown South Meadows Medical Center", "renown")[0] == "South Meadows"
+    assert v5.nickname_candidates("Houston Methodist The Woodlands Hospital", "houston_methodist")[0] == "The Woodlands"
+    assert "For Rehabilitation" not in v5.nickname_candidates(
+        "CLEVELAND CLINIC CHILDREN'S HOSPITAL FOR REHABILITATION", "cleveland_clinic")
+    assert "Alabama" not in v5.nickname_candidates("University of Alabama Hospital", "uab")

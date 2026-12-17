@@ -73,7 +73,20 @@ GENERIC = {"surgery", "surgical", "hospital", "hospitals", "medical", "center", 
            "regional", "community", "clinic", "clinics", "general", "university", "saint",
            "st", "st.", "mount", "north", "south", "east", "west", "valley", "county",
            "childrens", "children's", "center,", "state", "inc", "inc.", "llc", "standard", "charges",
-           "doing", "business", "as", "as:", "dba"}
+           "doing", "business", "as", "as:", "dba", "d/b/a", "for", "in", "a", "an", "&", "-", "ctr", "hlth", "med",
+           "city", "authority", "residential", "treatment", "facility", "science", "sciences",
+           "rehabilitation", "ltd", "corporation", "corp"}
+# kept in a run when they come right before a distinctive word ("South Meadows", "The Woodlands")
+ATTACH = {"st", "saint", "north", "south", "east", "west", "the", "new"}
+# a state name alone names a place, not a hospital, even when the snapshot has one match
+US_STATES = {"alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut",
+             "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa",
+             "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan",
+             "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "ohio",
+             "oklahoma", "oregon", "pennsylvania", "tennessee", "texas", "utah", "vermont",
+             "virginia", "washington", "wisconsin", "wyoming", "new york", "new jersey",
+             "new mexico", "new hampshire", "north carolina", "south carolina", "north dakota",
+             "south dakota", "west virginia", "rhode island"}
 # all-caps names keep these as acronyms when title-cased
 ACRONYMS = {"UCSF", "MUSC", "UAB", "UVA", "UVM", "OHSU", "UNC", "HMH", "BJC", "UK", "UF", "UW",
             "WVU", "CHI", "NYU", "UPMC", "UMMC", "UMMS", "VUMC", "MGB", "UI", "II", "III"}
@@ -238,29 +251,42 @@ class UniverseV5:
 def nickname_candidates(hospital: str, system: str) -> List[str]:
     """Runs of distinctive words in a hospital name, longest first ("Maple Grove" from
     "Fairview Maple Grove Surgery Center"). Generic words and the system's own name
-    break a run; a "St"/"Saint" stays attached to the word after it. The system's own
-    word comes last."""
-    dba = re.split(r"doing business as:?", hospital, flags=re.I)
-    if len(dba) == 2 and dba[1].strip():
+    break a run; "St", "South", "The" and the like stay attached to the word after them,
+    and a state name is never a nickname. A run is cut from the original text, hyphens
+    and all, so ILIKE still finds it. The system's own word comes last."""
+    dba = re.split(r"doing business as:?|\bd/b/a\b|\bdba\b", hospital, flags=re.I)
+    if len(dba) == 2 and dba[1].strip(" ,"):
         # "DUKE UNIVERSITY HEALTH SYSTEM, INC. Doing Business As: DUKE UNIVERSITY HOSPITAL"
-        return [display_case(" ".join(dba[1].split()))] + nickname_candidates(dba[0], system)
-    words = hospital.replace(",", " ").split()
-    runs: List[List[str]] = [[]]
-    for i, word in enumerate(words):
-        low = word.lower().strip(".")
-        distinctive = (low not in GENERIC and len(low) >= 3
-                       and not (system and (low in system or system.split("_")[0] in low)))
-        if distinctive:
-            if not runs[-1] and i and words[i - 1].lower().strip(".") in ("st", "saint"):
-                runs[-1].append(words[i - 1])
-            runs[-1].append(word)
+        tail = " ".join(dba[1].split()).strip(" ,")
+        return [display_case(tail)] + nickname_candidates(tail, system) + nickname_candidates(dba[0], system)
+
+    tokens = list(re.finditer(r"[^\s,\-]+", hospital))
+    sys_word = system.split("_")[0] if system else ""
+
+    def is_system(low: str) -> bool:
+        return bool(system) and (low in system or (sys_word and sys_word in low))
+
+    runs: List[List[re.Match]] = [[]]
+    for i, tok in enumerate(tokens):
+        low = tok.group().lower().strip(".")
+        if low not in GENERIC and len(low) >= 3 and not is_system(low):
+            if not runs[-1] and i and tokens[i - 1].group().lower().strip(".") in ATTACH:
+                runs[-1].append(tokens[i - 1])
+            runs[-1].append(tok)
         elif runs[-1]:
             runs.append([])
-    names = [display_case(" ".join(r)) for r in runs if r]
+    names = []
+    for run in runs:
+        if run:
+            name = hospital[run[0].start():run[-1].end()]
+            if name.lower() not in US_STATES:
+                names.append(display_case(name))
     ranked = sorted(dict.fromkeys(names), key=lambda n: (-len(n.split()), names.index(n)))
     # last resort: the system's own word ("Stanford"), still subject to the unique match
-    return ranked + [display_case(w) for w in words if w.lower() not in GENERIC and len(w) >= 3
-                     and system and w.lower() in system and display_case(w) not in ranked]
+    fallback = [display_case(t.group()) for t in tokens
+                if is_system(t.group().lower()) and t.group().lower() not in GENERIC | US_STATES
+                and len(t.group()) >= 3]
+    return ranked + [w for w in dict.fromkeys(fallback) if w not in ranked]
 
 
 def display_case(text: str) -> str:

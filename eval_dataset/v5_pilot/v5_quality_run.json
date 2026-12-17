@@ -1,0 +1,9 @@
+{
+ "model": null,
+ "revision": null,
+ "prompt_sha256": "def956216e9c963b0e9c90338701d16bb4ed130a316e4006bb04d30804f81366",
+ "seed": 13,
+ "temperature": 0,
+ "threshold": 3,
+ "endpoint": null
+}

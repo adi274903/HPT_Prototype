@@ -13,8 +13,8 @@ differences are listed in §1.
 | `eval_code_gen/v5_score.py` | quality report: deterministic field checks, plus an optional LLM validator for naturalness and read-back |
 | `eval_code_gen/colab_v5_validate.py` | packs the set for Colab, serves the pinned validator there and runs the scorer |
 | `eval_code_gen/v5_prompts/validator.txt` | the validator prompt, recorded by sha256 in every report |
-| `eval_code_gen/tests/test_eval_v5.py` | 17 tests on a synthetic six-file snapshot |
-| `eval_dataset/v5_pilot/` | pilot: 3 codes × 8 subtypes |
+| `eval_code_gen/tests/test_eval_v5.py` | 18 tests on a synthetic six-file snapshot |
+| `eval_dataset/v5_pilot/` | pilot: 3 codes × 8 subtypes, with `PILOT_REPORT.md` |
 
 ---
 
@@ -135,7 +135,7 @@ means the curated lay phrase alone. The two alternate per subtype (50/50).
 **B4 nicknames.** v3's curated list comes first; it still covers the UPMC hospitals.
 Every other hospital gets a derived nickname: the longest run of distinctive words in its
 name. Generic words (hospital, medical, center, …) and the system's own word break a run.
-"St" stays attached to the word after it, an all-caps name is title-cased, and a
+"St", "South" or "The" stays attached to the word after it, a run is cut from the original text (hyphens kept), a state name is never a nickname, an all-caps name is title-cased, and a
 "Doing Business As" name uses the DBA part. Examples: *Fairview Maple Grove Surgery
 Center → Maple Grove*, *Yale New Haven Hospital → New Haven*, *DUKE … Doing Business As:
 DUKE UNIVERSITY HOSPITAL → Duke University Hospital*. The system's word (*Stanford*) is a

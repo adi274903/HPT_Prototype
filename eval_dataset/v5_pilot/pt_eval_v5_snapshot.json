@@ -1,0 +1,1049 @@
+{
+ "snapshot_sha256": "e35d7f165ac7a6e9940251aa5de24dc1859f54f9e3f766b8772634f6b63bbcd4",
+ "n_files": 154,
+ "n_rows": 120175650,
+ "files": [
+  {
+   "file": "ak_providence__260115489-st-elias-specialty-hospital-standardcharges.parquet",
+   "bytes": 23327540,
+   "sha256": "4976a0b2880df30f4e8b8d113a28591d1f2536897afe1190e56a781239936952",
+   "n_rows": 682950
+  },
+  {
+   "file": "ak_providence__611442487-providence-seward-hospital-standardcharges.parquet",
+   "bytes": 221521,
+   "sha256": "58d8614a48d30d1e3cfd893bdf0a1d19c57819cd0949b444dc39e61effdde11e",
+   "n_rows": 15402
+  },
+  {
+   "file": "ak_providence__920016429-providence-alaska-medical-center-standardcharges.parquet",
+   "bytes": 25744429,
+   "sha256": "31b7d51dd9c62cda50d755c60a8c65ea35965e3a44186697a2d2d6f20a321d33",
+   "n_rows": 783842
+  },
+  {
+   "file": "al_uab__63-6005396-university-of-alabama-hospital-standardcharges.parquet",
+   "bytes": 22661439,
+   "sha256": "ce19035749f5332aba0d7eaa7078d4616797312901ae9e7361f6c0b8039e6d7a",
+   "n_rows": 2160360
+  },
+  {
+   "file": "al_uab__81-0935368-saint-vincents-chilton-standardcharges.parquet",
+   "bytes": 1583081,
+   "sha256": "2fa4e9c959aa191c370ed85eddd1e5abfd29e0d95bcac34805f122e4da71c88f",
+   "n_rows": 161656
+  },
+  {
+   "file": "az_banner__270036480-banner-behavioral-health-hospital-standardcharges.parquet",
+   "bytes": 250907,
+   "sha256": "72e3795a5b6050389788f9a4997ea22fa478aae22f1f453abb45e7a6867bdceb",
+   "n_rows": 28745
+  },
+  {
+   "file": "az_banner__363386394-banner-baywood-medical-center-standardcharges.parquet",
+   "bytes": 3220789,
+   "sha256": "6f3f40131e5669c227eeea7e3ef0ae76c903820c013146730f8ac8ec385d8315",
+   "n_rows": 377480
+  },
+  {
+   "file": "ca_stanford__941429628-stanford-health-care-tri-valley-standardcharges.parquet",
+   "bytes": 2126738,
+   "sha256": "afea4aaf509fde35882813a026ab1da0967976f949a29b582c416305bb56097c",
+   "n_rows": 179589
+  },
+  {
+   "file": "ca_stanford__946174066-stanford-health-care-standardcharges.parquet",
+   "bytes": 4485300,
+   "sha256": "495a1f27b33295a647edb278b26ed84487f01931b6c8042061a961efdffbf347",
+   "n_rows": 423077
+  },
+  {
+   "file": "ca_stanford_childrens__770003859-lucile-salter-packard-childrens-hospital-at-stanfo.parquet",
+   "bytes": 2930401,
+   "sha256": "f649f4132d9f3cf49250bde84e0ded0073e6f75ad2fb01cfce711fccd065d209",
+   "n_rows": 163579
+  },
+  {
+   "file": "ca_sutter__352182617-1336333954-sutter-north-valley-surgical-hospital-s.parquet",
+   "bytes": 339922,
+   "sha256": "83c325b300a1f98bd838612ae3270ce677eb229039c8129053115422f39591d2",
+   "n_rows": 21395
+  },
+  {
+   "file": "ca_sutter__940562680-1043670334-mills-peninsula-medical-center-standard.parquet",
+   "bytes": 895244,
+   "sha256": "d3ccb2cdd47a609feed51dc6c0a0bc6c901d655be678974d42a5e614af82f2bc",
+   "n_rows": 51658
+  },
+  {
+   "file": "ca_sutter__940562680-1043670342-mills-health-center-standardcharges.parquet",
+   "bytes": 895119,
+   "sha256": "18c3ccc724afe2ce20867fde3714426ee706103226369f519099fa282c79ad9c",
+   "n_rows": 51658
+  },
+  {
+   "file": "ca_sutter__940562680-1063812907-eden-medical-center-standardcharges.parquet",
+   "bytes": 797857,
+   "sha256": "edc8f152cb8fd87e94cef1c8a9f31f420923dcad963fed59dc18f3491215422a",
+   "n_rows": 50468
+  },
+  {
+   "file": "ca_sutter__940562680-1104059153-novato-community-hospital-standardcharg.parquet",
+   "bytes": 367934,
+   "sha256": "2df39bb8b76ad4fab59e2934ec67ee2fee6a2624031ea1c63a66337e510e142c",
+   "n_rows": 23440
+  },
+  {
+   "file": "ca_sutter__940562680-1194171371-alta-bates-summit-medical-center-hawtho.parquet",
+   "bytes": 759837,
+   "sha256": "f8db9442c7b8befc02b8163e26f550b0e5b2b6200329bc5cfe0f898d5af62b2c",
+   "n_rows": 46109
+  },
+  {
+   "file": "ca_sutter__940562680-1295181477-alta-bates-summit-medical-center-summit.parquet",
+   "bytes": 763981,
+   "sha256": "7c9a16a92b36a88f2405f8d02c01c297a2d03bd713a4a9b9eb2c3130fe769ac4",
+   "n_rows": 47796
+  },
+  {
+   "file": "ca_sutter__940562680-1447604814-alta-bates-summit-medical-center-herric.parquet",
+   "bytes": 917588,
+   "sha256": "5ba92174471e93e4259da622e1739e49099bd549b8f4c7ca347cffa2ea3442bf",
+   "n_rows": 55916
+  },
+  {
+   "file": "ca_sutter__940562680-1467808659-sutter-delta-medical-center-standardcha.parquet",
+   "bytes": 700139,
+   "sha256": "79dfa7171b59a789a5cf6630ffef97c9f4404fd74c00761096a228eb98f2f08a",
+   "n_rows": 43627
+  },
+  {
+   "file": "ca_sutter__940562680-1639523004-alta-bates-summit-medical-center-alta-b.parquet",
+   "bytes": 917600,
+   "sha256": "2b7009844ec6e7bca52b5c9dd6396581ccc40b15590b86eb32228addf34bc003",
+   "n_rows": 55916
+  },
+  {
+   "file": "ca_sutter__940562680-1659439834-california-pacific-medical-center-davie.parquet",
+   "bytes": 882801,
+   "sha256": "138760e618d756483915de92b3829f1a969f81e0574b7f8123b3460a9b70f514",
+   "n_rows": 51441
+  },
+  {
+   "file": "ca_sutter__940562680-1689035628-sutter-maternity-surgery-center-of-sant.parquet",
+   "bytes": 431185,
+   "sha256": "56d73d3593049f0ca2670b98e787483f52359ec569aaccac1047f041e2424008",
+   "n_rows": 31286
+  },
+  {
+   "file": "ca_sutter__940562680-1730238007-california-pacific-medical-center-missi.parquet",
+   "bytes": 594064,
+   "sha256": "83376c8c8962370206480c2174bc1297411f038f1db24d99724cad024c9999fc",
+   "n_rows": 40655
+  },
+  {
+   "file": "ca_sutter__940562680-1740348929-california-pacific-medical-center-van-n.parquet",
+   "bytes": 698109,
+   "sha256": "9e9917fb015fe81d6a92d4f6d226ced9ff21904138f5e6196ba22a8e456ccabc",
+   "n_rows": 44313
+  },
+  {
+   "file": "ca_sutter__940562680-1740413798-sutter-santa-rosa-regional-hospital-sta.parquet",
+   "bytes": 688235,
+   "sha256": "78a7165cfc7dc703f80cbf261ae53825618b05fc32d2fdd7d1e1b52fb5e3d20c",
+   "n_rows": 40743
+  },
+  {
+   "file": "ca_sutter__940562680-1952634008-sutter-lakeside-hospital-standardcharge.parquet",
+   "bytes": 282996,
+   "sha256": "94e75fc4a284771312cb23168b1411ce54a6c8a46cd95e0f8427b6ade4a3f066",
+   "n_rows": 16891
+  },
+  {
+   "file": "ca_sutter__941156621-1194774299-sutter-auburn-faith-hospital-standardch.parquet",
+   "bytes": 703598,
+   "sha256": "a3a75d4ab0b315b496c9af30aa6ebf9d06624ec25a4a6b6c6a5f5afa81fb0427",
+   "n_rows": 43373
+  },
+  {
+   "file": "ca_sutter__941156621-1356390264-sutter-roseville-medical-center-standar.parquet",
+   "bytes": 885983,
+   "sha256": "5df9013f60acf67f2305532bdfe2df8b08550fb2fa5d1d13ea16eef948d37d73",
+   "n_rows": 52983
+  },
+  {
+   "file": "ca_sutter__941156621-1366686248-sutter-solano-medical-center-standardch.parquet",
+   "bytes": 459375,
+   "sha256": "e1a6436a6405b92d0397036a8ee7cc080cc294d2faa46ab8ac7d95b636ac9fe2",
+   "n_rows": 27347
+  },
+  {
+   "file": "ca_sutter__941156621-1366896300-memorial-hospital-los-banos-standardcha.parquet",
+   "bytes": 417031,
+   "sha256": "1ff038c300fc350301edbe69ae10fcc8bc5d58856aac46b9798aa7f59a008b47",
+   "n_rows": 26785
+  },
+  {
+   "file": "ca_sutter__941156621-1447494323-sutter-amador-hospital-standardcharges.parquet",
+   "bytes": 446352,
+   "sha256": "5eb624505b88465e0ba5774f1300a3d8969087ae95f98d8bb838f82ab7af33de",
+   "n_rows": 27408
+  },
+  {
+   "file": "ca_sutter__941156621-1699129601-memorial-medical-center-standardcharges.parquet",
+   "bytes": 880109,
+   "sha256": "de009f074415f95e58ace933c0fece19c24a84589169967856587180e3ea8fda",
+   "n_rows": 52775
+  },
+  {
+   "file": "ca_sutter__941156621-1770532608-sutter-davis-hospital-standardcharges.parquet",
+   "bytes": 674910,
+   "sha256": "3afbe5f1cd7d9bda8fd1d419be0b38b3904e3eca58ffb0e678743190f1d93cb4",
+   "n_rows": 42024
+  },
+  {
+   "file": "ca_sutter__941156621-1811946734-sutter-medical-center-sacramento-standa.parquet",
+   "bytes": 706582,
+   "sha256": "98f26aca50dce75d08d8d84308acb6cb384e621321a4b1c5ed17715cadf3d08f",
+   "n_rows": 39080
+  },
+  {
+   "file": "ca_sutter__941156621-1821442864-sutter-tracy-community-hospital-standar.parquet",
+   "bytes": 717827,
+   "sha256": "e1fe99d2871ae720144fe43ce1ff6cc561bfcec82e4945fce78e1af1160740cb",
+   "n_rows": 46133
+  },
+  {
+   "file": "ca_sutter__941156621-1952350944-sutter-center-for-psychiatry-standardch.parquet",
+   "bytes": 229380,
+   "sha256": "141b694d747562e8184deb12c2991ba7da7cd576cad4760f65a731319865a65f",
+   "n_rows": 15199
+  },
+  {
+   "file": "ca_sutter__942988520-1457367062-sutter-coast-hospital-standardcharges.parquet",
+   "bytes": 390789,
+   "sha256": "97bb022a8f573b37376bbd10484f7a4f54b8eae2085893a77e0a08d272e0e9ef",
+   "n_rows": 22777
+  },
+  {
+   "file": "ca_ucsf__106010776-ucsf-langely-porter-psychiatic-hospital-standardch.parquet",
+   "bytes": 3324991,
+   "sha256": "158faadab6dfe58c0547b3a4d5c6a1a613c6da27ef287bf8f0a15a103cb65e34",
+   "n_rows": 288106
+  },
+  {
+   "file": "ca_ucsf__106010776-ucsf-medical-center-standardcharges-1.parquet",
+   "bytes": 3324513,
+   "sha256": "46ddbdbcab4d8d7548e4f32207fec574195dd90f1b9a0d33f2c2e7eea9e52855",
+   "n_rows": 288106
+  },
+  {
+   "file": "co_intermountain_co__431982139-good-samaritan-medical-center-standardcharges.parquet",
+   "bytes": 18855543,
+   "sha256": "27810f270489df7dbaa5c482113bc3d7e70a196c1128a5d553b3d0b9b9e4d15a",
+   "n_rows": 1612739
+  },
+  {
+   "file": "co_intermountain_co__840425720-st-marys-medical-center-standardcharges.parquet",
+   "bytes": 17598958,
+   "sha256": "5ef8022cbdfaf32310f7ac911d45e06c6d3f1695e3890fa2785e149c0400a225",
+   "n_rows": 1452119
+  },
+  {
+   "file": "co_intermountain_co__840482695-platte-valley-medical-center-standardcharges.parquet",
+   "bytes": 6916131,
+   "sha256": "6f5d83bcfea6ca909c24d60d80f34b55b098122cb0f2c4b66695399bd4208d6b",
+   "n_rows": 936746
+  },
+  {
+   "file": "ct_uconn__066000798-state-of-connecticut-standardcharges-csv.parquet",
+   "bytes": 5193770,
+   "sha256": "75332cbb02161f4c0babcb7edd971cd5746a08c93c56ae640a05798b7fc14ebe",
+   "n_rows": 427720
+  },
+  {
+   "file": "ct_yale_nhh__06-0646652-yale-new-haven-hospital-standard-charges011025.parquet",
+   "bytes": 23567575,
+   "sha256": "eb396605f3b5053615c52bb01e9a9693867497318b269e607a6d6309c522d833",
+   "n_rows": 1210235
+  },
+  {
+   "file": "de_christianacare__510103684-christianacare-standardcharges.parquet",
+   "bytes": 13817817,
+   "sha256": "4a203adba4bc4851f297f1e69e8736e1c53bdd237dbde21f41eb449c8f9aef4a",
+   "n_rows": 1173601
+  },
+  {
+   "file": "fl_uf_health__590675143-uf-health-standardcharges.parquet",
+   "bytes": 6152463,
+   "sha256": "75b7dbd114b8d9afb926fdb3cba50176410221d8935e0dc1a9205596254d1dd0",
+   "n_rows": 513779
+  },
+  {
+   "file": "fl_uf_health__592142859-university-of-florida-health-in-jacksonville-stand.parquet",
+   "bytes": 26042203,
+   "sha256": "5118ed1b089de58b5ac31ad6f69e1e0796717710af81c8758336a22d23311b19",
+   "n_rows": 2057919
+  },
+  {
+   "file": "fl_uf_health__593527036-uf-health-standardcharges.parquet",
+   "bytes": 6504168,
+   "sha256": "0907fe272d85cdb8415b91ba548cc40e83dde310aca831f8239ec958e60a2ec7",
+   "n_rows": 529393
+  },
+  {
+   "file": "ga_emory__580566256-1588640692-emory-university-standardcharges.parquet",
+   "bytes": 2723298,
+   "sha256": "3467a911e8c77c2afe19e6378d41fd1c5272a183526c02efbe9e103c2fe4aaa1",
+   "n_rows": 270696
+  },
+  {
+   "file": "ga_emory__581966795-1962403865-dekalb-medical-center-inc-standardcharg.parquet",
+   "bytes": 2460930,
+   "sha256": "3f03da5bdce32a65e08b82052a844e2329d8f3c4e8d389b135c1517ca8b2195e",
+   "n_rows": 247731
+  },
+  {
+   "file": "ga_emory__582081599-1114928926-decatur-health-resource-inc-standardcha.parquet",
+   "bytes": 1415507,
+   "sha256": "199ffd0ba05298d4103ae5893cd1e96514a50796a6de1b4a35574c594270c284",
+   "n_rows": 93076
+  },
+  {
+   "file": "hi_queens__990073524-queens-medical-center-standardcharges-4.parquet",
+   "bytes": 5721580,
+   "sha256": "b20882f7ea404bd74c10b4bbef8f7d18ab99aec804a66a2336eea29d131bb1a7",
+   "n_rows": 669564
+  },
+  {
+   "file": "hi_queens__990073524-queens-medical-center-wahiawa-general-hospital-sta.parquet",
+   "bytes": 2824989,
+   "sha256": "a11c5d2efd2dfa65deeb8a963fd6ce6a842937cc01ac0c5883d00c04d8ca0936",
+   "n_rows": 443310
+  },
+  {
+   "file": "hi_queens__990251372-molokai-general-hospital-standardcharges-3.parquet",
+   "bytes": 2080065,
+   "sha256": "de98412bb00aa5acb7ce9063cd7c2112a9a1f5b98cdb607fb7e9f27f4d274b90",
+   "n_rows": 209095
+  },
+  {
+   "file": "ia_uiowa__426004813-1376544320-state-university-of-iowa-standardcharge.parquet",
+   "bytes": 152855085,
+   "sha256": "dbfead9b19efdd3f06c02c871b74ab84803a56e05d46053cacde139dea84f14d",
+   "n_rows": 8076080
+  },
+  {
+   "file": "id_st_lukes_id__820161600-st-lukes-regional-medical-center-ltd-standardcharg.parquet",
+   "bytes": 78556767,
+   "sha256": "4956a6bd68fc1ac93f165366115004a1c5128c9a39877e38a889f7a56d2df8a0",
+   "n_rows": 5067938
+  },
+  {
+   "file": "in_parkview__202401676-parkview-lagrange-hospital-standardcharges.parquet",
+   "bytes": 1097605,
+   "sha256": "6f8049accb9fd898ed97d9b199a1344492828d56538ac2a03dd732ccbf04f796",
+   "n_rows": 75574
+  },
+  {
+   "file": "in_parkview__352087092-parkview-noble-hospital-standardcharges.parquet",
+   "bytes": 1601451,
+   "sha256": "ab3da039031ad63031d369ba8a1b2dcaa11e4f96a17b92a8de9e3425fcd9e046",
+   "n_rows": 136109
+  },
+  {
+   "file": "ks_stormont_vail__480543789-stormontvail-standardcharges.parquet",
+   "bytes": 1360636,
+   "sha256": "c3b3dd063d16db2732381632d3e810ed5dc25d497cf1d977493f407a0f5393a4",
+   "n_rows": 111442
+  },
+  {
+   "file": "ks_stormont_vail__883089376-stormontvail-standardcharges.parquet",
+   "bytes": 1306893,
+   "sha256": "493e8f0fd25cac5210b37dcbd362fa3ca0e48fef66c10edccfebcd0575b3342b",
+   "n_rows": 111732
+  },
+  {
+   "file": "ky_uk_healthcare__616001218-university-of-kentucky-hospital-standardcharges.parquet",
+   "bytes": 2218221,
+   "sha256": "e298bf5be27eacac0885ad6d0ef0ece41639034a8c2d594ad6203e56252fce58",
+   "n_rows": 194602
+  },
+  {
+   "file": "la_ochsner__264691864-louisiana-extended-care-hospital-of-kenner-llc-sta.parquet",
+   "bytes": 707027,
+   "sha256": "b9f773b22ac5433f4070156c644b0c130551627ccdfd3ab6e7d7e918026abd7d",
+   "n_rows": 74910
+  },
+  {
+   "file": "ma_mass_general_brigham__042104691-marthas-vineyard-hospital-standardcharges.parquet",
+   "bytes": 382346,
+   "sha256": "f11c93fa5d1c5c17655f2b19a8a29b68eede4d39254d3d194711290a0a80273d",
+   "n_rows": 15818
+  },
+  {
+   "file": "ma_mass_general_brigham__042697983-massachusetts-general-hospital-standardcharges.parquet",
+   "bytes": 5347747,
+   "sha256": "fa6e3240420765b2149f490432d39d2af1d4b7cb8cfbf8ef80f7e56a70602b69",
+   "n_rows": 258794
+  },
+  {
+   "file": "ma_mass_general_brigham__270273715-spaulding-hospital-continuing-medical-care-cambrid.parquet",
+   "bytes": 25671,
+   "sha256": "b8b7a601378ee3d5a52d8ea73fa39de91718729a5be8c566d7da4c8b32937e39",
+   "n_rows": 364
+  },
+  {
+   "file": "md_umms__521289729-um-bowie-health-center-standardcharges.parquet",
+   "bytes": 188765,
+   "sha256": "69d326944da5fd95100ff42d09ab09373ffe5de8ef15d489973fae96d739ceb4",
+   "n_rows": 9048
+  },
+  {
+   "file": "md_upmc__upmcwesternmaryland.parquet",
+   "bytes": 245431,
+   "sha256": "29bbddfdf3169453c1e70aff726299ad978d78187b9b6abef1d6e3e737e3cf20",
+   "n_rows": 12011
+  },
+  {
+   "file": "me_northern_light__010211501-eastern-maine-medical-center-standardcharges.parquet",
+   "bytes": 16552757,
+   "sha256": "b68a81ac14e0030bfc1ac944aae5735ed48c57da896957a66783c79720d2045c",
+   "n_rows": 1209046
+  },
+  {
+   "file": "me_northern_light__010263628-sebasticook-valley-hospital-standardcharges.parquet",
+   "bytes": 9081846,
+   "sha256": "f5336c01fb40cbb90c170dfc69eca5d6c6c072a21fcc92172a899de6695928e1",
+   "n_rows": 719981
+  },
+  {
+   "file": "mi_michigan_medicine__386006309-university-of-michigan-health-standardcharges4-1-2.parquet",
+   "bytes": 85710608,
+   "sha256": "ca4740b3be3ef471f74f621cb2cb2c6cb86f147c4254d48b41062c0f9ce689a7",
+   "n_rows": 5766918
+  },
+  {
+   "file": "mn_fairview__208335586-fairview-maple-grove-surgery-center-standardcharge.parquet",
+   "bytes": 37888079,
+   "sha256": "60c9375d65e253ccbaab3aba5398472a841842a54959f06ec86070e5085c128d",
+   "n_rows": 3325302
+  },
+  {
+   "file": "mn_fairview__410991680-1013994359-fairview-health-services-standardcharge.parquet",
+   "bytes": 104989410,
+   "sha256": "ab65485258bbb91ce922ae17044f8bf47599cfcda4417bcb50b6df3de79cc9b5",
+   "n_rows": 7622904
+  },
+  {
+   "file": "mn_fairview__410991680-1922085299-fairview-health-services-standardcharge.parquet",
+   "bytes": 73939992,
+   "sha256": "a0036eb8715833e294de13768fc98492e63f13b34a7751ca461bdc347c2042ea",
+   "n_rows": 5437099
+  },
+  {
+   "file": "mo_bjc__237309937-barnesjewishhospital-standardcharges.parquet",
+   "bytes": 146309713,
+   "sha256": "6402a545d8e70906c60871f0e55be83f13ad0b28c2546e43530bc82b9182eed3",
+   "n_rows": 10388816
+  },
+  {
+   "file": "mo_bjc__334356091-stlouischildrensatcoxhealth-standardcharges.parquet",
+   "bytes": 1121125,
+   "sha256": "796e83ff7c6ed96fd5dc9d7eeddf2280a7de4f669660728138cb18e5f0a65b97",
+   "n_rows": 109853
+  },
+  {
+   "file": "mo_bjc__431332368-parklandhealthcenter-standardcharges.parquet",
+   "bytes": 5038197,
+   "sha256": "9ac1d59f7d2b98a7ae191220e11464cfb66e55293df4f0794fc07d1721e4d8d3",
+   "n_rows": 544938
+  },
+  {
+   "file": "ms_ummc__646008520-1154317527-university-of-mississippi-medical-cente.parquet",
+   "bytes": 3561360,
+   "sha256": "355522b607000e024d845b7d2709567b22aaa02f7f211d8c763fec1c33484c40",
+   "n_rows": 484148
+  },
+  {
+   "file": "ms_ummc__646008520-1194770404-university-of-mississippi-medical-cente.parquet",
+   "bytes": 2629974,
+   "sha256": "c9503130b93dc55d4fddb0cb8424f3f6938a1fa6482867d43e67ecd4e45a4d39",
+   "n_rows": 286827
+  },
+  {
+   "file": "ms_ummc__646008520-1558798603-university-of-mississippi-medical-cente.parquet",
+   "bytes": 835860,
+   "sha256": "558465318b306f5da731bf66d37ac5b3302f561f752a672b0832f137a3bfef29",
+   "n_rows": 94073
+  },
+  {
+   "file": "mt_billings_clinic__810231784-billings-clinic-standardcharges.parquet",
+   "bytes": 2814938,
+   "sha256": "02a72aabb2ade93a468d85341d6cfa53ea6f3796305df1a42f22a570c3ff0d35",
+   "n_rows": 219595
+  },
+  {
+   "file": "mt_billings_clinic__810286525-stillwater-billings-clinic-standardcharges.parquet",
+   "bytes": 570075,
+   "sha256": "e547b076011c77b7dde04f7cf0f066283ff4bcb05986259384f6a7218b1c8274",
+   "n_rows": 32848
+  },
+  {
+   "file": "mt_billings_clinic__810398400-billings-clinic-broadwater-standardcharges.parquet",
+   "bytes": 156129,
+   "sha256": "2f30a4b2624d5d3f9f61b3b249718316fbd8d0bfa91054da04341824f9c47539",
+   "n_rows": 9385
+  },
+  {
+   "file": "nc_duke__332476324-duke-health-lake-norman-hospital-standardcharges.parquet",
+   "bytes": 1407937,
+   "sha256": "6beb42ab00d28c4677c6b3f08a95008bece665903ffeee527cf7d53b351fdb73",
+   "n_rows": 93908
+  },
+  {
+   "file": "nc_duke__562070036-duke-raleigh-hospital-a-campus-of-duke-university-.parquet",
+   "bytes": 80398049,
+   "sha256": "2400fd6bf8b32c0b3b08c91887ba30b1490e51db791467cd4f09d5e194566d2d",
+   "n_rows": 5163218
+  },
+  {
+   "file": "nc_duke__562070036-duke-university-hospital-standardcharges.parquet",
+   "bytes": 80379363,
+   "sha256": "550eedbafa5606ef69c78fcd63daa1745e03054310c665b74a7c6fdc97ac160b",
+   "n_rows": 5163218
+  },
+  {
+   "file": "nd_altru__33-1282332-altru-hospital-devils-lake-standardcharges.parquet",
+   "bytes": 3965808,
+   "sha256": "a0e79358939e68d3aa0148183a1ed835f3b869a4ad14584bf57b5a594fc2ba58",
+   "n_rows": 383915
+  },
+  {
+   "file": "nd_altru__450310462-altru-hospital-standardcharges-1.parquet",
+   "bytes": 3321096,
+   "sha256": "84bbcf66da1d48661a848e81c6477a53e2f2554353879e3f2206112c5e6d732e",
+   "n_rows": 287117
+  },
+  {
+   "file": "ne_chi_ne__470379836-1336155738-saint-elizabeth-regional-medical-center.parquet",
+   "bytes": 8460084,
+   "sha256": "33ada2bab6df71df65fb278dda25222e20a4a56591d3043585383aaee9556ae5",
+   "n_rows": 621018
+  },
+  {
+   "file": "ne_chi_ne__470399853-1568547032-alegent-health-memorial-hospital-schuyl.parquet",
+   "bytes": 24703698,
+   "sha256": "662d4419cc38d1ec6d2e0c8c6948d13d3f1eb075dd1bc084ef16c5ad4aafb389",
+   "n_rows": 1496922
+  },
+  {
+   "file": "ne_chi_ne__470757164-1649355132-alegent-creighton-health-standardcharge.parquet",
+   "bytes": 10687234,
+   "sha256": "ec724f35f6465049528dba116495f862e77162f19b974b24e903eb2c5a008e46",
+   "n_rows": 828348
+  },
+  {
+   "file": "nh_dartmouth__02-0222140-mary-hitchcock-memorial-hospital-standardcharges.parquet",
+   "bytes": 68096209,
+   "sha256": "b5eb200e34c7789e7feabf4bbbdafccb808e9aff6c867a85ab9cbb91a301c953",
+   "n_rows": 5545801
+  },
+  {
+   "file": "nh_dartmouth__026000618-hampstead-hospital-residential-treatment-facility-.parquet",
+   "bytes": 11287,
+   "sha256": "93a3214af96f7a17991e0e4a9d0edbd72d67c0badc666eea071f5952bb398c8e",
+   "n_rows": 48
+  },
+  {
+   "file": "nj_hackensack_meridian__221714106-1225039399-hmh-carrier-behavioral-health-inc-stand.parquet",
+   "bytes": 69489,
+   "sha256": "1a90a2025c22b933608155f992af9d14389c9c9d0f8153865f814ae6bceaeaef",
+   "n_rows": 9197
+  },
+  {
+   "file": "nv_renown__460517825-1518937820-renown-south-meadows-medical-center-sta.parquet",
+   "bytes": 7979723,
+   "sha256": "20b6083ed0fc12fcf1490756c3164bd91666eae42c9ba108c879e49c256c8419",
+   "n_rows": 569279
+  },
+  {
+   "file": "ny_mountsinai__111352310-mount-sinai-south-nassau-standardcharges.parquet",
+   "bytes": 1456915,
+   "sha256": "eeb597557bdb2e9441ef95a0b0fca4b07343a857b86e3722c19176ba96d51cb8",
+   "n_rows": 172749
+  },
+  {
+   "file": "ny_mountsinai__135562304-new-york-eye-and-ear-infirmary-of-mount-sinai-stan.parquet",
+   "bytes": 1942732,
+   "sha256": "6a4a5ac0ab6bad651c51ebc5be1d304a016f196a0cdb5b5cb0ba4f1d89bc36e1",
+   "n_rows": 211148
+  },
+  {
+   "file": "ny_upmc__upmc-chautauqua.parquet",
+   "bytes": 1910559,
+   "sha256": "ffd02a85f2cf337a8c4dd7e71c06d38a8620f279aa5939d94569a95365d9fdbe",
+   "n_rows": 188640
+  },
+  {
+   "file": "oh_cleveland_clinic__340714458-marymount-hospital-inc-standardcharges-2.parquet",
+   "bytes": 24922720,
+   "sha256": "f7afd24de4393d00490983f30ddecf0565027497a6cc8cd39592537345d3ebbb",
+   "n_rows": 2016063
+  },
+  {
+   "file": "oh_cleveland_clinic__340714570-cleveland-clinic-children-s-hospital-for-rehabilit.parquet",
+   "bytes": 9207676,
+   "sha256": "30d362bf2491de4b402e089d94b8eff9a9c2e017dd84cd49bad6344c2eaf8bbf",
+   "n_rows": 837486
+  },
+  {
+   "file": "oh_cleveland_clinic__471069448-cleveland-clinic-rehabilitation-hospital-avon-stan.parquet",
+   "bytes": 842415,
+   "sha256": "a5ed94bfaaafe7f48dc12d14f4f90a045cffb89e02c50ac1861dcb98aa3b28a1",
+   "n_rows": 93902
+  },
+  {
+   "file": "or_ohsu__931176109-oregon-health-and-science-university-standardcharg.parquet",
+   "bytes": 17365900,
+   "sha256": "305efe5d76d3d89f7c59b5befe69a2e11bc6c4f72bf58de3de780529055bea85",
+   "n_rows": 1029294
+  },
+  {
+   "file": "pa_upmc__upmc-altoona.parquet",
+   "bytes": 2217550,
+   "sha256": "aa16bd1af024789a8f681bd7fff657fc550000bb39505166f915d6e84e23bb71",
+   "n_rows": 199476
+  },
+  {
+   "file": "pa_upmc__upmc-bedford.parquet",
+   "bytes": 1932473,
+   "sha256": "e90f1229844b61393f675a96037bfffe25aeac0beceeb039384bc25c574be860",
+   "n_rows": 220848
+  },
+  {
+   "file": "pa_upmc__upmc-carlisle.parquet",
+   "bytes": 5027786,
+   "sha256": "f7a411f941fd81dd9e25ec8637487923f1eec92deab9c66e1b76069f6b0887a9",
+   "n_rows": 568388
+  },
+  {
+   "file": "pa_upmc__upmc-childrens.parquet",
+   "bytes": 3974623,
+   "sha256": "2ef4b87de2d7558b1a35a848fe31e9e4b0f55ce4c22c999f53f74b08137999e8",
+   "n_rows": 436054
+  },
+  {
+   "file": "pa_upmc__upmc-cole.parquet",
+   "bytes": 2182627,
+   "sha256": "bb193eade44fd43b7c28bc3758ae354ad95b52f8f6bba5c1d92907d2367dae3b",
+   "n_rows": 221042
+  },
+  {
+   "file": "pa_upmc__upmc-east.parquet",
+   "bytes": 3459162,
+   "sha256": "cc66c9012748a14afbbe7db23bf364a8905dd173b1c05ac488fba64cbb791454",
+   "n_rows": 378876
+  },
+  {
+   "file": "pa_upmc__upmc-greene.parquet",
+   "bytes": 3765251,
+   "sha256": "3e56388b2dbd68958bf6be94a5be87ebe3f75c3e5cb6631d0bcfd02d31389f51",
+   "n_rows": 296750
+  },
+  {
+   "file": "pa_upmc__upmc-hamot.parquet",
+   "bytes": 3925664,
+   "sha256": "102df8bce28659cd8ad45eb9569435b5e137a818d3182eb88d9a6671108ab237",
+   "n_rows": 427091
+  },
+  {
+   "file": "pa_upmc__upmc-hanover.parquet",
+   "bytes": 3911771,
+   "sha256": "4b71659ccff75331cecdfb81b5b7676ecabd6e329a7ea860c49b260759486af3",
+   "n_rows": 440746
+  },
+  {
+   "file": "pa_upmc__upmc-horizon.parquet",
+   "bytes": 3066262,
+   "sha256": "e2a38fc3598711514f8c837c089778ea88d2cfaf6810d3c7c09343bb45628c5b",
+   "n_rows": 332204
+  },
+  {
+   "file": "pa_upmc__upmc-jameson.parquet",
+   "bytes": 1747632,
+   "sha256": "814d6d83598a475f3b70a0be159312eb04619b477647c25b6443689e93dfd63f",
+   "n_rows": 157380
+  },
+  {
+   "file": "pa_upmc__upmc-kane.parquet",
+   "bytes": 1864730,
+   "sha256": "3efc7d79717b4cf0e4ca3e15412cd13a8142603165f44882b87ce78927508f99",
+   "n_rows": 171464
+  },
+  {
+   "file": "pa_upmc__upmc-lititz.parquet",
+   "bytes": 4871632,
+   "sha256": "5074d889b7d601d5b5d9c1ca3df044c319e73b0793c459bbab276cfc91606489",
+   "n_rows": 548774
+  },
+  {
+   "file": "pa_upmc__upmc-magee.parquet",
+   "bytes": 5349458,
+   "sha256": "324459059be9a9ef35e0ec3d57cdce6f8c9cba1bdf95573574fdbe3fef78e3fe",
+   "n_rows": 574436
+  },
+  {
+   "file": "pa_upmc__upmc-mckeesport.parquet",
+   "bytes": 2289612,
+   "sha256": "3f52b0108d14a39219396b60f6b510f478b42bccee945d83a6434a2bea1d8593",
+   "n_rows": 248118
+  },
+  {
+   "file": "pa_upmc__upmc-memorial.parquet",
+   "bytes": 4195087,
+   "sha256": "da41e5251bf3abbd6d266246c47853ecd53ada06c4b5300b51367ae130d133e9",
+   "n_rows": 474926
+  },
+  {
+   "file": "pa_upmc__upmc-mercy.parquet",
+   "bytes": 5490108,
+   "sha256": "ff9f9b0d59501b778d33cebf0eff91107a503f50e618dc299ac4d1ffc4b4dca6",
+   "n_rows": 573317
+  },
+  {
+   "file": "pa_upmc__upmc-muncy.parquet",
+   "bytes": 3280362,
+   "sha256": "f4c71d1871637097106d9ae689427caad52dd518a30c2b2f095564c090322e9f",
+   "n_rows": 302723
+  },
+  {
+   "file": "pa_upmc__upmc-northwest.parquet",
+   "bytes": 3215542,
+   "sha256": "90de298ef3689acf278f771f08e06a5604ddaaa7e0cd9599ca5aac8ee89bc79b",
+   "n_rows": 313648
+  },
+  {
+   "file": "pa_upmc__upmc-passavant.parquet",
+   "bytes": 4125454,
+   "sha256": "c0bb78e60b9168896de49702b7bf78593d4a091ecceefdfb07075c8f5455599a",
+   "n_rows": 424909
+  },
+  {
+   "file": "pa_upmc__upmc-pinnacle-hospitals.parquet",
+   "bytes": 3949990,
+   "sha256": "9372e1facd913287cba9197498456b47754c1e38285bd1de863965a8a98ca49f",
+   "n_rows": 418398
+  },
+  {
+   "file": "pa_upmc__upmc-presbyterian-shadyside.parquet",
+   "bytes": 6395221,
+   "sha256": "03c073f637a450934ee21098c8cb096015f905aaa83ceaf553902ab95dc4026c",
+   "n_rows": 681177
+  },
+  {
+   "file": "pa_upmc__upmc-somerset.parquet",
+   "bytes": 3179384,
+   "sha256": "657d4d14da6a7dbf753e9c364cff0d2337f2a38a266caaffb507a4549409901c",
+   "n_rows": 302083
+  },
+  {
+   "file": "pa_upmc__upmc-st-margaret.parquet",
+   "bytes": 3991267,
+   "sha256": "afc03f5fa0013c4cf0a8a4170a0756ab0a2b8717acb5e9d512a6a2c30a008c60",
+   "n_rows": 390168
+  },
+  {
+   "file": "pa_upmc__upmc-washington.parquet",
+   "bytes": 3246808,
+   "sha256": "4eb1997fdab40bc1e6a8572861a27182ea331972fda800f634e05a412bb776e5",
+   "n_rows": 256977
+  },
+  {
+   "file": "pa_upmc__upmc-wellsboro.parquet",
+   "bytes": 3885045,
+   "sha256": "bc1786bc8b87b3edad4a19f32ca9407a4fb0bc1eedb1e40ac7e9c601849de5c8",
+   "n_rows": 359790
+  },
+  {
+   "file": "pa_upmc__upmc-western-psychiatric.parquet",
+   "bytes": 579785,
+   "sha256": "0f1b84c35ba7804427fc0ce5e098bd0bd576916ba217ef893bb75ed349f36cd4",
+   "n_rows": 45743
+  },
+  {
+   "file": "pa_upmc__upmc-williamsport.parquet",
+   "bytes": 3483959,
+   "sha256": "24a3ee07a4bb89d75cb2e4f9774f38ac4c839ab87e2c5d67658077db5a0233e4",
+   "n_rows": 341378
+  },
+  {
+   "file": "ri_brown_health__05-0258806-emma-pendleton-bradley-hospital-standardcharges.parquet",
+   "bytes": 176153,
+   "sha256": "2fe680d23903a571d825b7f6cedc99e7963a36dd58f8d4f11903f2014302ddf1",
+   "n_rows": 15508
+  },
+  {
+   "file": "ri_brown_health__05-0258905-the-miriam-hospital-standardcharges.parquet",
+   "bytes": 2281500,
+   "sha256": "9295fcbc849f87b459fafebae72e36b0429e3f500a115cfecb38b0e42aaa53d3",
+   "n_rows": 208883
+  },
+  {
+   "file": "ri_brown_health__05-0258954-rhode-island-hospital-standardcharges.parquet",
+   "bytes": 2600356,
+   "sha256": "190a5d923076ff6ee2eb29167ed614191e4cf180f29db45366271de7b8a79ff7",
+   "n_rows": 233738
+  },
+  {
+   "file": "sc_musc__571098556-musc-health-charleston-main-campus-standardcharges.parquet",
+   "bytes": 3409366,
+   "sha256": "08976fd6c3f84a69dbcad814abc7819fc14f6f4f822c8ffce99f4638a0d63f1c",
+   "n_rows": 246335
+  },
+  {
+   "file": "sc_musc__571098556-musc-health-kershaw-medical-center-standardcharges.parquet",
+   "bytes": 2572938,
+   "sha256": "8b4f6dcc752703a2e204279cab780d17b743abbea212e23ca7fe62d43d3d4afa",
+   "n_rows": 212110
+  },
+  {
+   "file": "sc_musc__571098556-musc-health-orangeburg-medical-center-standardchar.parquet",
+   "bytes": 2435086,
+   "sha256": "59c15a2393db9468b18cb0f381d5636be9e908abd8d292663f1afcc9bcb21f41",
+   "n_rows": 166280
+  },
+  {
+   "file": "tn_vumc__203500835-vanderbilt-clarksville-hospital-standardcharges.parquet",
+   "bytes": 3614465,
+   "sha256": "94f0fe8177f491ed963cd1b8b156f1dfd84dc17d22b6edce5e6e11d3962d15c6",
+   "n_rows": 451053
+  },
+  {
+   "file": "tn_vumc__352528741-1306889597-vanderbilt-university-medical-center-st.parquet",
+   "bytes": 4271101,
+   "sha256": "43cc90e6e0ea8f9569a1ffd71e797a16d3c533fab066b0dad55e01a290bf37a5",
+   "n_rows": 523405
+  },
+  {
+   "file": "tn_vumc__853420386-vanderbilt-coffee-hospital-llc-standardcharges.parquet",
+   "bytes": 4393196,
+   "sha256": "2ffae8f3d55f8e0105897eab8e6fb382b24abb8375a558734fac6642065161bf",
+   "n_rows": 484501
+  },
+  {
+   "file": "tx_houston_methodist__452118-houston-methodist-continuing-care-hospital-standard-c.parquet",
+   "bytes": 880015,
+   "sha256": "3a10c83a34f96c566a52020397e02c86c696d2c896629e5bee760cd28129eec3",
+   "n_rows": 64954
+  },
+  {
+   "file": "tx_houston_methodist__74110155-the-methodist-hospital-standardcharges.parquet",
+   "bytes": 2603548,
+   "sha256": "4d94b7eb06c3c71b54cee2929b4b5eb08c7064d930cf12bcfcd49f86ca850253",
+   "n_rows": 289512
+  },
+  {
+   "file": "tx_houston_methodist__760545192-houston-methodist-the-woodlands-hospital-standardc.parquet",
+   "bytes": 2393259,
+   "sha256": "e4254837b33343ec8f6fbb451ff18cf03d750a40c0eb88b3651574e04de10b7e",
+   "n_rows": 256953
+  },
+  {
+   "file": "va_uva_health__540622371-university-of-virginia-culpeper-medical-center-sta.parquet",
+   "bytes": 36702808,
+   "sha256": "fdb4dd0ab4dbdc2440b6b0182e4c8b88b521d8e46de1b0bcc3bf2db511cbddb9",
+   "n_rows": 2293374
+  },
+  {
+   "file": "va_uva_health__546001796-university-of-virginia-medical-center-standardchar.parquet",
+   "bytes": 65841939,
+   "sha256": "6966667f94747f6ed726b77bed29670453bf9a9268eeafec8919a2c5f395ecf5",
+   "n_rows": 4250178
+  },
+  {
+   "file": "vt_uvm_health__030181058-porter-hospital-inc-standardcharges.parquet",
+   "bytes": 3157743,
+   "sha256": "d581c18e2d154c3291e7705b6436e8e10f6788c76cc708935e5a6cad0495bd42",
+   "n_rows": 395135
+  },
+  {
+   "file": "vt_uvm_health__030219309-university-of-vermont-medical-center-inc-standardc.parquet",
+   "bytes": 14790770,
+   "sha256": "837dff3f43d0c590fed47db964c8ad4a2a98e291746e1038fa8116c67878f748",
+   "n_rows": 1318595
+  },
+  {
+   "file": "vt_uvm_health__222547186-central-vermont-medical-center-inc-standardcharges.parquet",
+   "bytes": 2426286,
+   "sha256": "b9d7e0aeedae55924b3028ae468e72f833a6ca4d7cf6e7880590c8b116d9cdee",
+   "n_rows": 254469
+  },
+  {
+   "file": "wa_overlake__1861432726-overlake-medical-center-clinics-standardcharges.parquet",
+   "bytes": 2691242,
+   "sha256": "209a1c1c7b1e8234fc083bb4e775c518d6377b6fac33e2a315df8faf97dc28cc",
+   "n_rows": 387155
+  },
+  {
+   "file": "wi_uw_health__391157876-beaver-dam-hospital-inc-standardcharges.parquet",
+   "bytes": 13167673,
+   "sha256": "cf24badbb30faf59271e6572e4a2b4848e3341792b426e4b23f06712d7b53722",
+   "n_rows": 919778
+  },
+  {
+   "file": "wv_wvu_medicine__550359755-jefferson-medical-center-standardcharges.parquet",
+   "bytes": 726494,
+   "sha256": "72b189c134a00b97188a3cf0fb594606aa525b5ac85c039f9aa69d8a7ec7e4fd",
+   "n_rows": 196800
+  },
+  {
+   "file": "wv_wvu_medicine__550643304-west-virginia-university-hospitals-inc-standardcha.parquet",
+   "bytes": 17344785,
+   "sha256": "36a1a6f4ee675cbdb32105e6e30e6e777b844a1aa887b8743ab5eae412a197aa",
+   "n_rows": 2121338
+  },
+  {
+   "file": "wv_wvu_medicine__843480493-wetzel-county-hospital-inc-standardcharges.parquet",
+   "bytes": 3431506,
+   "sha256": "d6daa74149e1218de9a7d27fc6bed7268fcd57c77d6ee8058072762fa1f8f9c4",
+   "n_rows": 539400
+  },
+  {
+   "file": "wy_banner_wy__510147309-banner-community-hospital-standardcharges.parquet",
+   "bytes": 1698179,
+   "sha256": "86f811cb5569a325dfd3219fa211d611513e0b51a22d8a6ac2dc0acd742847b0",
+   "n_rows": 205472
+  },
+  {
+   "file": "wy_banner_wy__830249708-washakie-medical-center-standardcharges.parquet",
+   "bytes": 1958394,
+   "sha256": "56255207f282f0e52edb4984ea468e619f709037b6e2be658ddc70510407e6b5",
+   "n_rows": 213041
+  },
+  {
+   "file": "wy_banner_wy__830279242-banner-wyoming-medical-center-standardcharges.parquet",
+   "bytes": 2325337,
+   "sha256": "f302969e4da3c4ddbfaf21b01d124ede73f167ddd5ef5e1b243bdbc4dc6af163",
+   "n_rows": 243562
+  }
+ ],
+ "seed": 13,
+ "per_subtype": 12,
+ "codes": [
+  "29881",
+  "45378",
+  "70551"
+ ],
+ "generator_version": "v5.0.0",
+ "hospital_nicknames": {
+  "ALEGENT CREIGHTON HEALTH": "Alegent Creighton",
+  "ALEGENT HEALTH MEMORIAL HOSPITAL, SCHUYLER": "Schuyler",
+  "Alaska Specialty Hospital LLC": "Alaska Specialty",
+  "Alta Bates Summit Medical Center - Alta Bates Camp": "Alta Bates Camp",
+  "Alta Bates Summit Medical Center - Herrick Campus": "Herrick",
+  "Alta Bates Summit Medical Center-Summit Campus-Hawthorne": "Hawthorne",
+  "Altru Hospital Devils Lake": "Devils Lake",
+  "BRIGHTON COMMUNITY HOSPITAL ASSOCIATION DBA INTERMOUNTAIN HEALTH PLATTE VALLEY HOSPITAL": "Intermountain Health Platte Valley Hospital",
+  "Banner Baywood Medical Center": "Baywood",
+  "Barnes Jewish Hospital": "Barnes Jewish",
+  "Beaver Dam Hospital, Inc.": "Beaver Dam",
+  "Billings Clinic Broadwater": "Broadwater",
+  "California Pacific Medical Center - Mission Bernal": "Mission Bernal",
+  "California Pacific Medical Center- Van Ness Campus": "Van Ness",
+  "California Pacific Medical Ctr-Davies Campus Hospital": "Davies",
+  "Central Vermont Medical Center Inc": "Central Vermont",
+  "City of Seward": "Seward",
+  "Cleveland Clinic Rehabilitation Hospitals, LLC d/b/a Cleveland Clinic Rehabilitation Hospital, Avon": "Cleveland Clinic Rehabilitation Hospital, Avon",
+  "DECATUR HEALTH RESOURCE, INC.": "Decatur",
+  "DEKALB MEDICAL CENTER, INC": "Dekalb",
+  "DUKE HEALTH LAKE NORMAN REGIONAL MEDICAL CENTER, INC.  Doing Business As: DUKE HEALTH LAKE NORMAN HOSPITAL ": "Duke Health Lake Norman Hospital",
+  "DUKE UNIVERSITY HEALTH SYSTEM, INC.  Doing Business As: DUKE UNIVERSITY HOSPITAL ": "Duke University Hospital",
+  "EMORY UNIVERSITY": "Emory",
+  "Eastern Maine Medical Center": "Eastern Maine",
+  "Eden Medical Center": "Eden",
+  "Emma Pendleton Bradley Hospital": "Emma Pendleton Bradley",
+  "Fairview Maple Grove Surgery Center": "Maple Grove",
+  "GOOD SAMARITAN MEDICAL CENTER, LLC DBA": "Good Samaritan",
+  "HMH CARRIER BEHAVIORAL HEALTH INC": "HMH Carrier Behavioral",
+  "Hampstead Hospital and Residential Treatment Facility": "Hampstead",
+  "Houston Methodist The Woodlands Hospital": "The Woodlands",
+  "Jefferson Medical Center ": "Jefferson",
+  "Kershaw Medical Center": "Kershaw",
+  "LUCILE SALTER PACKARD CHILDREN'S HOSPITAL AT STANFORD": "Lucile Salter Packard",
+  "Louisiana Extended Care Hospital of Kenner, LLC": "Louisiana Extended",
+  "MARYMOUNT HOSPITAL INC": "Marymount",
+  "MUSC Medical Center": "MUSC",
+  "Martha's Vineyard Hospital": "Martha's Vineyard",
+  "Mary Hitchcock Memorial Hospital": "Mary Hitchcock Memorial",
+  "Memorial Hospital Los Banos": "Los Banos",
+  "Mills-Peninsula Medical Center": "Mills-Peninsula",
+  "Molokai General Hospital": "Molokai",
+  "Mount Sinai South Nassau": "South Nassau",
+  "New York Eye and Ear Infirmary of Mount Sinai": "New York Eye",
+  "Novato Community Hospital": "Novato",
+  "Overlake Medical Center & Clinics": "Overlake",
+  "Parkland Health Center": "Parkland",
+  "Parkview Lagrange Hospital": "Lagrange",
+  "Parkview Noble Hospital": "Noble",
+  "Providence Health And Services - Washington": "Providence",
+  "Renown South Meadows Medical Center": "South Meadows",
+  "SAINT ELIZABETH REGIONAL MEDICAL CENTER": "Saint Elizabeth",
+  "ST. MARY'S HOSPITAL & MEDICAL CENTER, INC. DBA INTERMOUNTAIN HEALTH ST. MARY'S REGIONAL HOSPITAL": "Intermountain Health St. Mary's Regional Hospital",
+  "Sebasticook Valley Health": "Sebasticook",
+  "Spaulding Rehabilitation Hospital Continuing Medical Care Cambridge": "Spaulding",
+  "St Luke's Regional Medical Center, LTD": "St Luke's",
+  "St. Louis Children's at Cox Health": "St. Louis",
+  "Stillwater Billings Clinic": "Stillwater",
+  "Stormont Vail Health Flint HIlls, LLC": "Flint HIlls",
+  "Sutter Amador Hospital": "Amador",
+  "Sutter Auburn Faith Hospital": "Auburn Faith",
+  "Sutter Center For Psychiatry": "Psychiatry",
+  "Sutter Coast Hospital": "Coast",
+  "Sutter Davis Hospital": "Davis",
+  "Sutter Delta Medical Center": "Delta",
+  "Sutter Lakeside Hospital": "Lakeside",
+  "Sutter Maternity & Surgery Center of Santa Cruz": "Santa Cruz",
+  "Sutter Medical Center, Sacramento": "Sacramento",
+  "Sutter Roseville Medical Center": "Roseville",
+  "Sutter Santa Rosa Regional Hospital": "Santa Rosa",
+  "Sutter Solano Medical Center": "Solano",
+  "Sutter Tracy Community Hospital": "Tracy",
+  "The Miriam Hospital": "The Miriam",
+  "UCSF Langely Porter Psychiatic Hospital": "Langely Porter Psychiatic",
+  "UM Bowie Health Center": "Bowie",
+  "University of Florida Health in Jacksonville": "Jacksonville",
+  "University of Virginia Culpeper Medical Center": "Virginia Culpeper",
+  "Upmc Altoona": "Altoona",
+  "Upmc Bedford": "Bedford",
+  "Upmc Carlisle": "Carlisle",
+  "Upmc Chautauqua": "Chautauqua",
+  "Upmc Childrens": "Childrens",
+  "Upmc Cole": "Cole",
+  "Upmc Greene": "Greene",
+  "Upmc Hamot": "Hamot",
+  "Upmc Hanover": "Hanover",
+  "Upmc Horizon": "Horizon",
+  "Upmc Jameson": "Jameson",
+  "Upmc Kane": "Kane",
+  "Upmc Lititz": "Lititz",
+  "Upmc Magee": "Magee",
+  "Upmc Mckeesport": "McKeesport",
+  "Upmc Mercy": "Mercy",
+  "Upmc Muncy": "Muncy",
+  "Upmc Northwest": "Northwest",
+  "Upmc Passavant": "Passavant",
+  "Upmc Pinnacle Hospitals": "Pinnacle",
+  "Upmc Presbyterian Shadyside": "Presby",
+  "Upmc Somerset": "Somerset",
+  "Upmc St Margaret": "St Margaret",
+  "Upmc Wellsboro": "Wellsboro",
+  "Upmc Western Psychiatric": "Western Psychiatric",
+  "Upmc Williamsport": "Williamsport",
+  "Vanderbilt Clarksville Hospital": "Vanderbilt Clarksville",
+  "Vanderbilt Coffee Hospital, LLC": "Vanderbilt Coffee",
+  "Washakie Medical Center": "Washakie",
+  "Wetzel County Hospital, Inc.": "Wetzel",
+  "Yale New Haven Hospital": "New Haven"
+ }
+}

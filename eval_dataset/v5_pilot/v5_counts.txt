@@ -1,0 +1,16 @@
+pt_eval_v5 — 96 cases, snapshot e35d7f165ac7 (154 files, 120,175,650 rows)
+codes: 29881, 45378, 70551
+
+subtype cases stated described none answer clarify abstain
+A0         12      0         0   12     12       0       0
+A1         12      6         6    0     12       0       0
+A2         12      6         6    0     12       0       0
+B1         12      5         4    3      3       9       0
+B3         12      6         6    0     12       0       0
+B4         12      6         6    0     12       0       0
+D1         12      6         6    0      0       0      12
+D2         12      0         0   12      0       0      12
+
+hospitals 54  cases by state {'AK': 4, 'AL': 1, 'AZ': 3, 'CA': 2, 'CO': 3, 'CT': 3, 'DE': 1, 'FL': 1, 'GA': 2, 'HI': 2, 'IA': 2, 'ID': 1, 'IN': 3, 'KY': 1, 'MD': 2, 'ME': 2, 'MI': 2, 'MN': 3, 'MO': 2, 'MT': 1, 'NC': 2, 'NH': 6, 'NJ': 1, 'NV': 5, 'NY': 4, 'OH': 4, 'PA': 2, 'RI': 3, 'SC': 3, 'TN': 2, 'TX': 2, 'VT': 2, 'WA': 3, 'WI': 2, 'WV': 3, 'WY': 2}
+cases by system {'banner': 3, 'banner_wy': 2, 'billings_clinic': 1, 'bjc': 2, 'brown_health': 3, 'christianacare': 1, 'cleveland_clinic': 4, 'dartmouth': 6, 'duke': 2, 'emory': 2, 'fairview': 3, 'hackensack_meridian': 1, 'houston_methodist': 2, 'intermountain_co': 3, 'michigan_medicine': 2, 'mountsinai': 2, 'musc': 3, 'northern_light': 2, 'overlake': 3, 'parkview': 3, 'providence': 4, 'queens': 2, 'renown': 5, 'st_lukes_id': 1, 'stanford_childrens': 1, 'sutter': 1, 'uab': 1, 'uconn': 3, 'uf_health': 1, 'uiowa': 2, 'uk_healthcare': 1, 'upmc': 6, 'uvm_health': 2, 'uw_health': 2, 'vumc': 2, 'wvu_medicine': 3}  (no hospital: 9)
+skips {'D2:failed_corpus_check': 1}
