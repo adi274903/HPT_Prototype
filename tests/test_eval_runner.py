@@ -1039,3 +1039,23 @@ def test_key_rates_load_from_the_meta_files(tmp_path):
     staged.mkdir()
     (staged / "pt_eval_v2_meta.jsonl").write_text('{"eval_id": "a", "rate": 7.0}\n')
     assert load_key_rates(staged, tmp_path) == {"a": 7.0}
+
+
+def test_a_quoted_descriptor_names_its_code(tmp_path):
+    # 2026-12-17 v3 run: this route crashed on the raw-output record (no decide call).
+    from pt_healthcare.eval_runner import evaluate
+
+    dataset = _one_case(tmp_path)
+    case = json.loads((dataset / "pt_eval_v2.jsonl").read_text())
+    case["eval_query"] = ("UPMC Presbyterian is billing diagnostic mammography, unilateral, including CAD "
+                          "to UPMC Health Plan. What's the rate?")
+    (dataset / "pt_eval_v2.jsonl").write_text(json.dumps(case) + "\n")
+    out = tmp_path / "run.jsonl"
+    client = StubClient("")
+    evaluate(dataset, db=_tiny_db(tmp_path / "tiny.duckdb"), client=client, out=out,
+             report_path=None, progress=None)
+    record = json.loads(out.read_text().splitlines()[0])
+    assert record["route"] == "stated_description"
+    assert record["codes_pred"] == ["77065"]
+    assert record["raw"]["decide"] is None
+    assert client.calls == 3, "intent, extract, answer: no propose or decide call"
