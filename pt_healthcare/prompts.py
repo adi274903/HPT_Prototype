@@ -119,6 +119,11 @@ def build_proposal_prompt(medical: Any, user_query: str) -> str:
     The search misses the right code for about 4 in 10 questions that name no
     code; the model often knows it. Whatever it names is checked against the code
     index and the price file before it can be chosen.
+
+    An empty answer is a signal too: when the model names no code here, a later
+    pick that does not describe the procedure is dropped (code_support), so this
+    step must say "none" for a procedure that does not exist, not the code of the
+    real procedure it resembles.
     """
     return f"""Name the billing codes for this procedure.
 
@@ -131,6 +136,12 @@ Rules:
 - Give the CPT or HCPCS code(s) a hospital would bill for exactly this procedure,
   most likely first. At most 3 codes in total.
 - If you are not sure of a code, leave it out. Empty lists are a valid answer.
+- Everyday wording for a real procedure is normal; give that procedure's code.
+- Read the Query too: the Procedure line is a summary and can leave out a detail
+  (how the procedure is done, what is used, where) that changes the code.
+- If the procedure as asked does not exist, return empty lists: for example a real
+  procedure with a technique, device or variant word attached that no billing code
+  describes. Do not give the code of the plain procedure it resembles.
 - Stop immediately after the final }}.
 
 Required JSON:
@@ -177,6 +188,8 @@ Return ONLY one complete JSON object. No thought, explanation, Markdown, or text
 Rules:
 - If a suitable code is among the supplied candidates, choose it from the candidates.
 - Only if no suitable code is among the candidates, return the correct code yourself.
+- If the procedure as asked does not exist (no billing code describes it), use
+  "none" with empty lists. Do not choose the code of the procedure it resembles.
 - A code the query states is the suitable code.
 - Candidates may show "hospitals" (how many hospitals price the code) and "billed_as"
   (how the hospitals describe it). When two candidates describe the same service, pick
@@ -246,7 +259,21 @@ Rules:
 - A code with "hospitals": 0 has no published price. Choose it only if it is
   clearly the right code; the answer will then say no price is published.
 - A code the query states is the right code.
-- If no candidate matches the procedure, return empty lists.
+- Read the Query too: the Procedure line is a summary and can leave out a detail
+  (how the procedure is done, what is used, where) that changes the code.
+- Every word that says which kind of procedure was asked (technique, device,
+  variant, approach, graft or implant type, body part, side) must be matched by
+  the code's "text" or "billed_as", in plain or technical words. A code for the
+  plain procedure does not match a variant of it that no candidate describes.
+- Never substitute a related code: a code for a different approach, a different
+  graft or implant, or a different action is not this procedure, even if more
+  hospitals price it. Never add a second code to cover a part the first code
+  lacks. Choose several codes only when the question asks about several
+  procedures, or when each code by itself describes the whole procedure.
+- If no candidate matches what was asked, or the procedure as asked does not
+  exist, set "use_codes" to "none" and return empty lists. Do not choose the
+  nearest code: empty lists are the correct answer then, and the reply will say
+  no price was found.
 - Select at most 3 codes in total. Do not repeat codes.
 - "use_codes" must be exactly one of: "cpt", "hcpcs", "both", "none".
 - Stop immediately after the final }}.

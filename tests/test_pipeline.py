@@ -493,3 +493,45 @@ def test_consensus_merges_the_models_code_into_the_candidates():
     hcpcs = engine.decide_context["hcpcs_candidates"]
     assert [(c["code"], c["source"]) for c in hcpcs] == [("G0206", "model")]
     assert result["output"]["hcpcs_list"] == ["G0206"], "validated: it is in the merged list"
+
+
+class ProposesNothingEngine(FakeEngine):
+    """Names no code for the procedure, then the decision picks 77065 anyway."""
+
+    def propose(self, medical, user_query):
+        return '{"cpt_list": [], "hcpcs_list": []}'
+
+
+def _guard_pipeline(medical):
+    engine = ProposesNothingEngine(
+        {"medical": [medical], "hospital": ["UPMC Presbyterian"], "insurer": [], "medication": []},
+        {"use_codes": "cpt", "cpt_list": ["77065"], "hcpcs_list": []},
+    )
+    pipeline = HealthcarePricingPipeline(
+        retriever=FakeRetriever(cpt_candidates(), hcpcs_candidates()), engine=engine,
+        mrf_data=make_mrf(), decide_mode="consensus")
+    return pipeline, engine
+
+
+def test_no_code_from_the_model_stops_before_pricing_the_whole_hospital():
+    """With the codes dropped, a hospital filter alone would price every row that
+    hospital publishes; the run stops and says no code describes the procedure."""
+    pipeline, engine = _guard_pipeline("holographic mammogram")
+
+    result = pipeline.run("holographic mammogram at UPMC Presbyterian", verbose=False)
+
+    assert result["stopped"] == "no_matching_code"
+    assert result["output"]["cpt_list"] == [] and result["output"]["use_codes"] == "none"
+    assert result["output"]["no_matching_code"] == ["holographic"]
+    assert result["code_plausible"]["match_count"] == 0
+    assert engine.answer_args is None
+    assert "holographic mammogram" in result["answer"]
+
+
+def test_a_pick_that_describes_the_procedure_is_priced_despite_an_empty_proposal():
+    pipeline, _ = _guard_pipeline("diagnostic mammogram")
+
+    result = pipeline.run("diagnostic mammogram at UPMC Presbyterian", verbose=False)
+
+    assert "stopped" not in result
+    assert result["output"]["cpt_list"] == ["77065"]

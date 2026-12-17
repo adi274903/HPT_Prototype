@@ -68,7 +68,7 @@ from .prompts import (
     build_intent_prompt,
     build_proposal_prompt,
 )
-from . import mrf_codes, router
+from . import code_support, mrf_codes, router
 from .vocabulary import (ASK_FOR_HOSPITAL, fill_hospitals_from_question, fill_insurers_from_question,
                          move_payers_out_of_hospitals, resolve_to_vocabulary)
 
@@ -771,6 +771,9 @@ class Runner:
     # index (catalog) and the price file and merged with the search's candidates.
     decide_mode: str = "search"
     catalog: Optional[Dict[str, Dict[str, str]]] = None
+    # consensus only: drop the decision's codes when the proposal named none and the
+    # chosen codes do not describe the procedure (code_support.no_matching_code).
+    no_code_guard: bool = True
 
     def _index_text(self, code: str) -> str:
         """The index descriptor for ``code``, "" when the index does not hold it."""
@@ -938,6 +941,7 @@ class Runner:
                            "stated_code" if any(coverage[code] for code in stated) else
                            "stated_code_unpriced")
         proposal_text: Optional[str] = None
+        named: Dict[str, Any] = {}
         if stated:
             decided: Dict[str, Any] = {"cpt_list": [c for c in stated if not is_hcpcs(c)],
                                        "hcpcs_list": [c for c in stated if is_hcpcs(c)]}
@@ -1010,6 +1014,20 @@ class Runner:
         requested = [code for code in (_as_code(value) for value in
                                        [*(decided.get("cpt_list") or []), *(decided.get("hcpcs_list") or [])])
                      if code]
+        # The model said, before seeing any candidates, that no code exists; a pick
+        # whose description leaves the procedure's words unexplained is then the
+        # nearest real code, not this procedure (code_support).
+        if requested and not stated and self.decide_mode == "consensus" and self.no_code_guard:
+            priced_info = self.pricer.priced_codes()
+            chosen_texts = [text for code in requested
+                            for text in (self._index_text(code),
+                                         priced_info.get(code, {}).get("mrf_description"))
+                            if text]
+            unsupported = code_support.no_matching_code(
+                named, categorized["medical"] or [query], chosen_texts)
+            if unsupported:
+                record["no_code_guard"] = {"dropped": requested, "unsupported": unsupported}
+                requested = []
         predicted_codes = sorted({code for code in requested if CODE_RX.fullmatch(code)})
         if not stated:  # the model chose: a "without then with" pair is one study
             predicted_codes = sorted(mrf_codes.combined_contrast_codes(
@@ -1290,6 +1308,14 @@ def aggregate(records: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]) -> 
                                      len(abstain)),
             "false_price": ratio(sum(1 for record in abstain
                                      if record["rates"]["cited"] or record["rows_pred"]), len(abstain)),
+            # codes dropped because the proposal named none and they do not describe
+            # the procedure (code_support): a drop on a case with a keyed row is a cost
+            "no_code_guard": {
+                "fired": sum(1 for record in records if record.get("no_code_guard")),
+                "on_abstain_cases": sum(1 for record in abstain if record.get("no_code_guard")),
+                "on_answer_cases": sum(1 for record in records
+                                       if record.get("no_code_guard") and record["n_rows_gt"]),
+            },
         },
         # extraction against the case's own hospital, payer and procedure (entity_checks)
         "entities": {
@@ -1411,6 +1437,10 @@ def format_report(report: Mapping[str, Any]) -> str:
     lines.append(f"ABSTENTION (n={report['abstention']['n']})")
     lines.append(f"  correct silence : {pct(report['abstention']['correct_silence'])}")
     lines.append(f"  quoted a price anyway: {pct(report['abstention']['false_price'])}")
+    guard = report["abstention"].get("no_code_guard")
+    if guard and guard["fired"]:
+        lines.append(f"  no-code guard dropped codes: {guard['fired']} cases "
+                     f"({guard['on_abstain_cases']} abstain, {guard['on_answer_cases']} answer)")
     lines.append("")
     lines.append("ENTITIES (each case's own hospital, payer and procedure)")
     labels = {"medical": "procedure", "hospital": "hospital, resolved", "insurer": "payer, resolved",
@@ -1856,7 +1886,8 @@ def evaluate(
                         top_k=top_k, retrieve_family=retrieve, known_codes=known_codes,
                         priced_codes=pricer.priced_codes() if candidates == "priced" else None,
                         candidate_depth=config_module.candidate_depth(),
-                        decide_mode=decide_mode, catalog=catalog)
+                        decide_mode=decide_mode, catalog=catalog,
+                        no_code_guard=config_module.no_code_guard())
 
         out_path = Path(out)
         previous = [] if fresh else (load_jsonl(out_path) if out_path.exists() else [])
@@ -1883,6 +1914,7 @@ def evaluate(
             "backend": backend, "model": model, "base_url": base_url,
             "retriever": retriever, "top_k": top_k, "dataset": str(dataset_dir),
             "candidates": candidates, "decide_mode": decide_mode,
+            "no_code_guard": runner.no_code_guard,
             "prompt_tokens": getattr(client, "tokens_in", None),
             "completion_tokens": getattr(client, "tokens_out", None),
         })
