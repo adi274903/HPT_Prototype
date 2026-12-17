@@ -53,8 +53,36 @@ SUBTYPES = ("A0", "A1", "A2", "B1", "B3", "B4", "D1", "D2")   # v4's eight
 GEN_ORDER = SUBTYPES[1:] + ("A0",)
 SET_OF = {"A0": "S1", "A1": "S1", "B1": "S1", "B3": "S1", "B4": "S1",
           "A2": "S2", "D1": "D", "D2": "D"}
-PER_SUBTYPE = 60
-ROW_CAP = 50
+PER_SUBTYPE = 150          # 1,200 cases: 150 for each of v4's eight subtypes
+ROW_CAP = 50               # prices, counting a mirrored inpatient/outpatient pair once
+MAX_PER_CODE = 3           # per subtype: >= 50 distinct codes in 150 cases
+MAX_PER_HOSPITAL = 3       # per subtype, soft (relaxed only when nothing else fits)
+MAX_PER_SYSTEM = 12        # per subtype, soft
+MAX_PER_PAYER = 6          # per subtype, soft, on the case-folded payer name
+# subtypes that test one hospital's prices; a file covering several campuses cannot
+HOSPITAL_LEVEL = ("A0", "A1", "B4", "D1")
+# Files whose location_name lists two or more inpatient hospitals (from each source's
+# file metadata, read 2026-12-17). System labels, units, freestanding EDs and renamings
+# of the same hospital do not count. Hospitals merged from several same-name files
+# (hospitals.n_files > 1) are multi-campus too.
+MULTI_CAMPUS = (
+    "ca_ucsf__106010776-ucsf-medical-center",            # Mission Bay, Mt Zion, Parnassus
+    "ct_yale_nhh__06-0646652",                           # Yale New Haven + St. Raphael's
+    "la_ochsner__720502505",                             # Ochsner Clinic Foundation, 6 campuses
+    "ga_emory__580566256",                               # Emory University Hospital + 6
+    "ca_stanford__941429628",                            # Tri-Valley + Valley Memorial Livermore
+    "ca_sutter__940562680-1295181477",                   # Alta Bates Summit + MPI hospital
+    "ny_mountsinai__132997301",                          # Morningside + West
+    "ok_ou_health__821883948",                           # OU Medical Center, Children's, Edmond
+    "wi_uw_health__391835630",                           # University, East Madison, Children's
+    "nm_unm__856003005",                                 # UNM Hospital + Sandoval Regional
+    "id_st_lukes_id__820161600",                         # Boise + Meridian
+    "ky_uk_healthcare__616001218",                       # UK Hospital + Good Samaritan
+    "ar_uams__716046242-uams-health-benton-bryant",      # lists the Medical Center too
+    "de_christianacare__510103684",                      # Christiana + Wilmington
+    "az_banner__901074557",                              # Tucson + campuses
+    "wy_banner_wy__830279242",                           # Banner Wyoming + East Campus
+)
 GENERATOR_VERSION = "v5.0.0"
 CODE_OF_CATEGORY = {code: name for name, cat in CATEGORIES.items() if name != "INSULIN"
                     for code in cat.codes}
@@ -68,6 +96,38 @@ INVENTED_SERVICES: Tuple[str, ...] = (
     "a lavender-contrast brain MRI", "a reverse-gravity spine scan",
     "a magnetic sinus realignment", "a crystal-guided knee scope",
     "a full-body ozone rinse", "a pancreas rebalancing session",
+    "a spleen tune-up", "a lymphatic polarity scan", "a reverse knee alignment wrap",
+    "a cranial humming therapy", "an aura-guided endoscopy", "a liver detox irrigation",
+    "a quantum allergy reset", "a bilateral earlobe biopsy flush", "a moonlight sleep MRI",
+    "a magnetic gallbladder massage", "a sonic kidney realignment", "a frontal sinus vacuum",
+    "a thymus reactivation shot", "a crystal bath arthroscopy", "a heart chakra ultrasound",
+    "a reverse colonoscopy wash", "an ozone spine infusion", "a gravity-free hip scan",
+    "a laser aura mapping", "a vagus nerve tuning", "a breath-hold heart scan",
+    "a tonsil refresh procedure", "an appendix revitalization", "a bone marrow sauna",
+    "a thermal spleen wrap", "a pineal gland activation", "a stomach rebalancing scope",
+    "a rib cage decompression massage", "a bilateral eyebrow MRI", "a meridian knee injection",
+    "a scalp electrolysis scan", "a kneecap repolishing", "a wrist fluid rebalance",
+    "a lunar cycle hormone panel", "an ear candling procedure", "a cellular hydration infusion",
+    "a pancreatic sound therapy", "a diaphragm reset session", "a holographic brain scan",
+    "a collarbone realignment wrap", "a lung detox scope",
+    "a kidney humming session", "an elbow aura cleanse", "a reverse tonsil graft",
+    "a sternum harmonic massage", "a spinal moon alignment", "a thyroid sound bath",
+    "a bladder tuning scope", "a gallbladder whisper therapy", "an ankle polarity wrap",
+    "a jaw crystal realignment", "a hip resonance infusion", "a nasal chakra flush",
+    "a shoulder magnet implant check", "a toenail cryo-scan", "a pelvic sound recalibration",
+    "a liver moonlight scan", "a forearm energy reset", "a heel sonic polishing",
+    "a cheekbone ozone wrap", "a sinus moon rinse",
+)
+
+# D2, second variant (user, 2026-12-17: "you can even use car insurance"): a real,
+# priced procedure at a real hospital, asked under a car insurer. Hospitals publish no
+# rates for auto insurers; each name is used only if no payer or plan in the snapshot
+# contains it (checked at build time). Names that read like hospital words are left out.
+AUTO_INSURERS: Tuple[str, ...] = (
+    "GEICO", "Progressive", "State Farm", "Allstate", "Liberty Mutual", "Farmers Insurance",
+    "Nationwide", "USAA", "American Family Insurance", "Erie Insurance", "The Hartford",
+    "Mercury Insurance", "Safeco", "Esurance", "Root Insurance", "Kemper", "Plymouth Rock",
+    "Auto-Owners Insurance", "Amica", "Bristol West", "Dairyland", "Infinity Auto Insurance",
 )
 
 # words that name what a place is, not which place: never a B4 nickname on their own
@@ -127,19 +187,45 @@ def sql_answer(con: duckdb.DuckDBPyConnection, codes: Sequence[str],
     return sorted(r[0] for r in con.execute(sql, params).fetchall())
 
 
+def n_prices(con: duckdb.DuckDBPyConnection, row_ids: Sequence[str]) -> int:
+    """Distinct prices among ``row_ids``. A setting="both" row was split into an
+    inpatient and an outpatient copy with the same prices; such a mirrored pair is
+    one price, so setting and row id are left out of the comparison."""
+    if not row_ids:
+        return 0
+    return con.execute(
+        """SELECT count(*) FROM (SELECT DISTINCT hospital, payer, plan, cpt, hcpcs, description,
+                  rate, gross, cash, methodology FROM rows_ext WHERE row_id IN (SELECT UNNEST(?)))""",
+        [list(row_ids)]).fetchone()[0]
+
+
 def build_keys(con: duckdb.DuckDBPyConnection, codes: Sequence[str], hospital: Optional[str],
                payer: Optional[str], plan: Optional[str]) -> Dict[str, Any]:
     """build_targets_v3.build_keys over both code columns: the pipeline key (no plan) and
-    the plan-scoped key. A pool over the cap writes no key (``ambiguous_pool``)."""
+    the plan-scoped key, as row ids (both rows of a mirrored pair, since the runner
+    returns both). The cap counts prices, so a split "both" row does not double a pool;
+    a pool over ROW_CAP prices writes no key (``ambiguous_pool``)."""
     if not codes or not hospital:
         return {"pipeline": [], "scoped": [], "scorable": False, "note": "no_inputs"}
-    total = len(sql_answer(con, codes, hospital, payer, cap=100000))
-    pipeline = sql_answer(con, codes, hospital, payer)
-    if total > len(pipeline):
-        return {"pipeline": [], "scoped": [], "scorable": False, "note": f"ambiguous_pool:{total}"}
-    scoped = sql_answer(con, codes, hospital, payer, plan) if plan else list(pipeline)
+    every = sql_answer(con, codes, hospital, payer, cap=100000)
+    prices = n_prices(con, every)
+    if prices > ROW_CAP:
+        return {"pipeline": [], "scoped": [], "scorable": False, "note": f"ambiguous_pool:{prices}"}
+    pipeline = every
+    scoped = sql_answer(con, codes, hospital, payer, plan, cap=100000) if plan else list(pipeline)
     return {"pipeline": pipeline, "scoped": sorted(set(scoped) & set(pipeline)),
-            "scorable": True, "note": ""}
+            "scorable": True, "note": "", "n_prices": n_prices(con, scoped) if plan else prices}
+
+
+def collapse_mirrors(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """One row per price for step07: mirrored inpatient/outpatient copies count once."""
+    seen, out = set(), []
+    for r in rows:
+        key = (r["hospital"], r["plan"], r["rate"], r["gross"], r["cash"], r["methodology"])
+        if key not in seen:
+            seen.add(key)
+            out.append(r)
+    return out
 
 
 def row_values(con: duckdb.DuckDBPyConnection, row_ids: Sequence[str]) -> List[Dict[str, Any]]:
@@ -161,10 +247,13 @@ class UniverseV5:
         self.rng = random.Random(seed)
         self.manifest = snapshot_manifest(con)
 
+        columns = {r[0] for r in con.execute("DESCRIBE hospitals").fetchall()}
+        n_files = "n_files" if "n_files" in columns else "1"
         self.hospital_info: Dict[str, Dict[str, Any]] = {
-            h: {"hospital_id": hid, "state": st, "system": sy}
-            for h, hid, st, sy in con.execute(
-                "SELECT hospital, hospital_id, state, system FROM hospitals ORDER BY hospital").fetchall()}
+            h: {"hospital_id": hid, "state": st, "system": sy,
+                "multi_campus": nf > 1 or any(hid.startswith(p) for p in MULTI_CAMPUS)}
+            for h, hid, st, sy, nf in con.execute(
+                f"SELECT hospital, hospital_id, state, system, {n_files} FROM hospitals ORDER BY hospital").fetchall()}
         self.hospitals_all = sorted(self.hospital_info)
         lower = [h.lower() for h in self.hospitals_all]
         # ILIKE '%name%' must find this hospital and no other
@@ -184,7 +273,7 @@ class UniverseV5:
                 [accept]).fetchall():
             self.coverage[code].add(hospital)
 
-        # units: one per (code, hospital, payer, plan, setting), the most complete row
+        # units: one per (code, hospital, payer, plan), the first row in id order
         rows = con.execute(
             """SELECT DISTINCT row_id, upper(code) AS code, hospital, payer, plan, setting,
                       rate, gross, cash, methodology
@@ -194,7 +283,9 @@ class UniverseV5:
             [sorted(wanted)]).fetchdf().to_dict("records")
         by_unit: Dict[Tuple, Dict[str, Any]] = {}
         for r in rows:
-            key = (r["code"], r["hospital"], r["payer"], r["plan"], r["setting"] or "")
+            # no setting in the key: v4 never states one, and a setting="both" row was
+            # split into an inpatient and an outpatient copy of the same price
+            key = (r["code"], r["hospital"], r["payer"], r["plan"])
             by_unit.setdefault(key, r)
         self.units: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
         for key, r in by_unit.items():
@@ -321,7 +412,8 @@ def interleave(lists: Sequence[Sequence[Any]]) -> List[Any]:
 class BuilderV5:
     """build_eval_v3.BuilderV3's generators for v4's subtypes, over UniverseV5."""
 
-    def __init__(self, u: UniverseV5, per_subtype: int = PER_SUBTYPE) -> None:
+    def __init__(self, u: UniverseV5, per_subtype: int = PER_SUBTYPE,
+                 max_per_code: Optional[int] = None) -> None:
         self.u = u
         self.rng = u.rng
         self.per_subtype = per_subtype
@@ -334,6 +426,9 @@ class BuilderV5:
         self.keys: Dict[str, Dict[str, Any]] = {}
         self.mention_seq: Counter = Counter()
         self.code_turn: Counter = Counter()
+        self.code_order: Dict[str, List[str]] = {}
+        self.used: Dict[str, Counter] = defaultdict(Counter)    # per subtype: code/hospital/system/payer
+        self.max_per_code = max_per_code or MAX_PER_CODE
         self.queues = {code: u.stratified(code) for code in u.codes}
         self.cursor: Dict[str, int] = defaultdict(int)  # shared across subtypes: sweeps the queue
         self.catalog = load_catalog()["CPT"]
@@ -350,32 +445,64 @@ class BuilderV5:
         return "stated" if self.mention_seq[subtype] % 2 == 0 else "described"
 
     def next_code(self, subtype: str) -> str:
-        """Codes take turns inside a subtype, so every code gets an even share."""
-        codes = self.u.codes
-        code = codes[self.code_turn[subtype] % len(codes)]
+        """Codes take turns inside a subtype, in an order shuffled per subtype (seeded),
+        so a subtype shorter than the code list does not always miss the same codes."""
+        if subtype not in self.code_order:
+            order = list(self.u.codes)
+            self.rng.shuffle(order)
+            self.code_order[subtype] = order
+        order = self.code_order[subtype]
+        code = order[self.code_turn[subtype] % len(order)]
         self.code_turn[subtype] += 1
         return code
 
+    def code_full(self, subtype: str, code: str) -> bool:
+        return self.used[subtype][("code", code)] >= self.max_per_code
+
+    def fits(self, subtype: str, hospital: Optional[str], payer: Optional[str] = None) -> bool:
+        """The soft spread caps: hospital, system and payer per subtype."""
+        used = self.used[subtype]
+        if not hospital:
+            return True
+        system = self.u.hospital_info.get(hospital, {}).get("system")
+        return (used[("hospital", hospital)] < MAX_PER_HOSPITAL
+                and used[("system", system)] < MAX_PER_SYSTEM
+                and (not payer or used[("payer", payer.casefold())] < MAX_PER_PAYER))
+
+    def allowed(self, subtype: str, hospital: str) -> bool:
+        """Hard rule: a multi-campus file cannot answer a hospital-level question."""
+        return not (subtype in HOSPITAL_LEVEL and self.u.hospital_info.get(hospital, {}).get("multi_campus"))
+
     def draw(self, subtype: str, pred=None) -> Optional[Dict[str, Any]]:
-        """Next unused unit of the next code; a code with nothing left yields its turn."""
-        for _ in range(len(self.u.codes)):
-            code = self.next_code(subtype)
-            queue, cursor = self.queues[code], self.cursor[code]
-            # the shared cursor sweeps the queue; a subtype may revisit units other
-            # subtypes used, but never its own
-            for offset in range(len(queue)):
-                unit = queue[(cursor + offset) % len(queue)]
-                if unit["key"] in self.seen_units[subtype]:
+        """Next unused unit of the next code under its cap. A first pass also keeps the
+        spread caps; only when no code has such a unit is a second pass made without
+        them (counted as ``caps_relaxed``)."""
+        for strict in (True, False):
+            for _ in range(len(self.u.codes)):
+                code = self.next_code(subtype)
+                if self.code_full(subtype, code):
                     continue
-                if unit["row"]["hospital"] not in self.u.unique_name:
-                    continue
-                if "/" in unit["row"]["plan"]:      # three plans in one cell reads badly
-                    continue
-                if pred is not None and not pred(unit):
-                    continue
-                self.cursor[code] = (cursor + offset + 1) % len(queue)
-                self.seen_units[subtype].add(unit["key"])
-                return unit
+                queue, cursor = self.queues[code], self.cursor[code]
+                # the shared cursor sweeps the queue; a subtype may revisit units other
+                # subtypes used, but never its own
+                for offset in range(len(queue)):
+                    unit = queue[(cursor + offset) % len(queue)]
+                    row = unit["row"]
+                    if unit["key"] in self.seen_units[subtype]:
+                        continue
+                    if row["hospital"] not in self.u.unique_name or not self.allowed(subtype, row["hospital"]):
+                        continue
+                    if "/" in row["plan"]:      # three plans in one cell reads badly
+                        continue
+                    if strict and not self.fits(subtype, row["hospital"], row["payer"]):
+                        continue
+                    if pred is not None and not pred(unit):
+                        continue
+                    self.cursor[code] = (cursor + offset + 1) % len(queue)
+                    self.seen_units[subtype].add(unit["key"])
+                    if not strict:
+                        self.skips[f"{subtype}:caps_relaxed"] += 1
+                    return unit
         self.skips[f"{subtype}:pool_exhausted"] += 1
         return None
 
@@ -426,8 +553,18 @@ class BuilderV5:
         if source:
             record["source_row_id"] = source["row_id"]
         record["n_rows_total"] = len(keys["scoped"]) if scored else 0
+        record["n_prices"] = keys.get("n_prices", 0) if scored else 0
         record["snapshot_sha256"] = self.u.manifest["snapshot_sha256"]
+        record["cluster"] = cluster_of(record)
         self.keys[eval_id] = keys
+        seed_hospital = source["hospital"] if source else hospital
+        used = self.used[subtype]
+        used[("code", pivot or (source or {}).get("code") or meta.get("invented_service"))] += 1
+        if seed_hospital:
+            used[("hospital", seed_hospital)] += 1
+            used[("system", self.u.hospital_info.get(seed_hospital, {}).get("system"))] += 1
+        if source and source.get("payer"):
+            used[("payer", source["payer"].casefold())] += 1
         if meta.get("code_mention") in ("stated", "described"):
             self.mention_seq[subtype] += 1
         self.seen_queries.add(query)
@@ -589,10 +726,18 @@ class BuilderV5:
                    **self.priced(row)}, source=row)
 
     # ── D ──────────────────────────────────────────────────────────────────
-    def pick_hospital(self, pool: Sequence[str]) -> str:
-        """A state first, then a hospital in it: spreads D draws like the seed queues."""
+    def pick_hospital(self, subtype: str, pool: Sequence[str]) -> Optional[str]:
+        """A state first, then a hospital in it: spreads D draws like the seed queues.
+        Hospitals under the spread caps are preferred; multi-campus files are never
+        offered to a hospital-level subtype."""
+        pool = [h for h in pool if self.allowed(subtype, h)]
+        if not pool:
+            return None
+        under = [h for h in pool if self.fits(subtype, h)]
+        if not under:
+            self.skips[f"{subtype}:caps_relaxed"] += 1
         by_state: Dict[str, List[str]] = defaultdict(list)
-        for h in pool:
+        for h in under or pool:
             by_state[self.u.hospital_info[h]["state"] or "?"].append(h)
         state = self.rng.choice(sorted(by_state))
         return self.rng.choice(sorted(by_state[state]))
@@ -601,14 +746,16 @@ class BuilderV5:
         """Real code, real hospital, no row for ANY acceptable code there, file-wide."""
         for _ in range(len(self.u.codes)):
             code = self.next_code("D1")
+            if self.code_full("D1", code):
+                continue
             accept = codes_v3.acceptable(code)
             absent = [h for h in self.u.hospitals_all
                       if not any(h in self.u.coverage.get(c, set()) for c in accept)
                       and (code, h) not in self.seen_units["D1"]]
-            if not absent:
+            hospital = self.pick_hospital("D1", absent)
+            if not hospital:
                 self.skips["D1:no_hospital_without_code"] += 1
                 continue
-            hospital = self.pick_hospital(absent)
             self.seen_units["D1"].add((code, hospital))
             mention = self.choose_mention("D1")
             service = self.service(code, mention)
@@ -622,22 +769,63 @@ class BuilderV5:
         self.skips["D1:gave_up"] += 1
 
     def gen_d2(self, index: int) -> None:
-        """A service that does not exist and passes the corpus check."""
+        """D2 alternates two ways of asking for a price that does not exist: an invented
+        service (even cases) and a real procedure under a car insurer (odd cases)."""
+        if index % 2:
+            self.gen_d2_auto(index)
+        else:
+            self.gen_d2_invented(index // 2)
+
+    def gen_d2_invented(self, turn: int) -> None:
+        """A service that does not exist and passes the corpus check. Services take turns
+        (shuffled once), so D2 has as many clusters as there are eligible services."""
         if not hasattr(self, "_invented"):
-            self._invented = [s for s in INVENTED_SERVICES
-                              if d2_eligible(self.u.descriptions, s)]
+            self._invented = [s for s in INVENTED_SERVICES if d2_eligible(self.u.descriptions, s)]
+            self.rng.shuffle(self._invented)
             self.skips["D2:failed_corpus_check"] = len(INVENTED_SERVICES) - len(self._invented)
-        for _ in range(30):
-            hospital = self.pick_hospital(self.u.hospitals_all)
-            service = self.rng.choice(self._invented)
+        for attempt in range(len(self._invented)):
+            service = self._invented[(turn + attempt) % len(self._invented)]
+            if self.used["D2"][("code", service)] >= self.max_per_code:
+                continue
+            hospital = self.pick_hospital("D2", self.u.hospitals_all)
             query = pick(f"What does {hospital} charge for {service}?",
                          f"Is there a negotiated rate at {hospital} for {service}?",
                          rng=self.rng)
             if self.emit("D2", None, query, hospital, None,
-                         {"plan": None, "abstention": True, "invented_service": service,
-                          "code_mention": "none", "expected_behavior": "abstain"}):
+                         {"plan": None, "abstention": True, "variant": "invented_service",
+                          "invented_service": service, "code_mention": "none",
+                          "expected_behavior": "abstain"}):
                 return
         self.skips["D2:gave_up"] += 1
+
+    def auto_insurers(self) -> List[str]:
+        if not hasattr(self, "_auto"):
+            names = [r[0].lower() for r in self.u.con.execute(
+                "SELECT DISTINCT payer FROM rows_ext WHERE payer IS NOT NULL UNION "
+                "SELECT DISTINCT plan FROM rows_ext WHERE plan IS NOT NULL").fetchall()]
+            self._auto = [a for a in AUTO_INSURERS if not any(a.lower() in n for n in names)]
+            self.skips["D2:auto_insurer_in_file"] = len(AUTO_INSURERS) - len(self._auto)
+        return self._auto
+
+    def gen_d2_auto(self, index: int) -> None:
+        """A priced procedure at a hospital that prices it, under a car insurer that no
+        payer or plan in the snapshot names: there is no negotiated rate to give."""
+        insurers = self.auto_insurers()
+        unit = self.draw("D2")
+        if not unit or not insurers:
+            return
+        code, row = unit["code"], unit["row"]
+        hospital = row["hospital"]
+        insurer = insurers[(index // 2) % len(insurers)]
+        mention = self.choose_mention("D2")
+        service = self.service(code, mention)
+        query = pick(f"I was in a car accident and {insurer} is my auto insurance. What does {hospital} charge them for {service}?",
+                     f"What's the negotiated rate for {service} at {hospital} with my {insurer} car insurance?",
+                     rng=self.rng)
+        self.emit("D2", code, query, hospital, None,
+                  {"plan": None, "abstention": True, "variant": "auto_insurer",
+                   "auto_insurer": insurer, "code_mention": mention,
+                   "expected_behavior": "abstain"}, source=row)
 
     def run(self) -> None:
         """Each subtype until it has ``per_subtype`` cases. ``index`` is the number of
@@ -666,7 +854,7 @@ def finalize(con: duckdb.DuckDBPyConnection, b: BuilderV5) -> List[Dict[str, Any
         payer, plan = case["ground_truth_insurance_provider"], m.get("plan")
         scored = behavior == "answer" and bool(pivot)
         keys = b.keys[case["eval_id"]]
-        rows = row_values(con, keys["pipeline"]) if scored else []
+        rows = collapse_mirrors(row_values(con, keys["pipeline"])) if scored else []
         entities = step01(case["eval_query"], pivot, [hospital] if hospital else [], payer, [])
         target = {
             "eval_id": case["eval_id"], "subtype": subtype, "set_id": m["set_id"],
@@ -717,6 +905,12 @@ def combined_rows(cases, meta, targets) -> List[Dict[str, Any]]:
     return out
 
 
+def cluster_of(m: Dict[str, Any]) -> str:
+    """The unit a code-level bootstrap resamples: the pivot code, a withheld-service
+    case's seed code, or D2's invented service."""
+    return m.get("pivot_code") or m.get("seed_code") or m.get("invented_service") or "NONE"
+
+
 def counts_text(b: BuilderV5, targets: Sequence[Dict[str, Any]]) -> str:
     by = Counter(m["subtype"] for m in b.meta)
     mention = Counter((m["subtype"], m.get("code_mention")) for m in b.meta)
@@ -727,11 +921,20 @@ def counts_text(b: BuilderV5, targets: Sequence[Dict[str, Any]]) -> str:
     lines = [f"pt_eval_v5 — {len(b.cases)} cases, snapshot {b.u.manifest['snapshot_sha256'][:12]} "
              f"({b.u.manifest['n_files']} files, {b.u.manifest['n_rows']:,} rows)",
              f"codes: {', '.join(b.u.codes)}", "",
-             "subtype cases stated described none answer clarify abstain"]
+             "subtype cases stated described none answer clarify abstain | codes max/code hospitals systems payers states"]
     for s in SUBTYPES:
+        ms = [m for m in b.meta if m["subtype"] == s]
+        clusters = Counter(cluster_of(m) for m in ms)
+        distinct = lambda field: len({m.get(field) for m in ms if m.get(field)})
+        payers = len({str(c["ground_truth_insurance_provider"]).casefold() for c, m in zip(b.cases, b.meta)
+                      if m["subtype"] == s and c["ground_truth_insurance_provider"]})
         lines.append(f"{s:7} {by[s]:5} {mention[(s, 'stated')]:6} {mention[(s, 'described')]:9} "
                      f"{by[s] - mention[(s, 'stated')] - mention[(s, 'described')]:4} "
-                     f"{beh[(s, 'answer')]:6} {beh[(s, 'clarify')]:7} {beh[(s, 'abstain')]:7}")
+                     f"{beh[(s, 'answer')]:6} {beh[(s, 'clarify')]:7} {beh[(s, 'abstain')]:7} | "
+                     f"{len(clusters):5} {max(clusters.values(), default=0):8} {distinct('hospital_id'):9} "
+                     f"{distinct('system'):7} {payers:6} {distinct('state'):6}")
+    total_codes = len({cluster_of(m) for m in b.meta if m.get("pivot_code") or m.get("seed_code")})
+    lines.append(f"total   {len(b.meta):5}   distinct codes {total_codes} (clusters: code; D2 counts invented services)")
     lines += ["", f"hospitals {hospitals}  cases by state {dict(sorted((k, v) for k, v in states.items() if k))}",
               f"cases by system {dict(sorted((k, v) for k, v in systems.items() if k))}  "
               f"(no hospital: {states.get(None, 0)})",
@@ -753,10 +956,10 @@ def stage(out_dir: Path, stage_dir: Path) -> None:
 
 
 def build(db: Path, out_dir: Path, seed: int, per_subtype: int,
-          codes: Optional[Sequence[str]] = None) -> BuilderV5:
+          codes: Optional[Sequence[str]] = None, max_per_code: Optional[int] = None) -> BuilderV5:
     con = duckdb.connect(str(db), read_only=True)
     u = UniverseV5(con, seed, codes)
-    b = BuilderV5(u, per_subtype)
+    b = BuilderV5(u, per_subtype, max_per_code)
     b.run()
     targets = finalize(con, b)
     con.close()
@@ -775,6 +978,10 @@ def build(db: Path, out_dir: Path, seed: int, per_subtype: int,
         json.dumps(dict(sorted(b.skips.items())), indent=2) + "\n", encoding="utf-8")
     (out_dir / "pt_eval_v5_snapshot.json").write_text(
         json.dumps({**u.manifest, "seed": seed, "per_subtype": per_subtype, "codes": u.codes,
+                    "max_per_code": b.max_per_code, "max_per_hospital": MAX_PER_HOSPITAL,
+                    "max_per_system": MAX_PER_SYSTEM, "max_per_payer": MAX_PER_PAYER,
+                    "row_cap_prices": ROW_CAP, "multi_campus": sorted(
+                        h for h, i in u.hospital_info.items() if i["multi_campus"]),
                     "generator_version": GENERATOR_VERSION,
                     "hospital_nicknames": {h: n for h, (n, _) in sorted(b.nicknames.items())}},
                    indent=1) + "\n", encoding="utf-8")
@@ -789,6 +996,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=13)
     ap.add_argument("--per-subtype", type=int, default=PER_SUBTYPE)
     ap.add_argument("--codes", default="", help="comma separated CPT codes (default: every curated code)")
+    ap.add_argument("--max-per-code", type=int, default=MAX_PER_CODE,
+                    help="cases per code per subtype (a 3-code pilot needs per_subtype / 3)")
     ap.add_argument("--stage", type=Path, default=None,
                     help="also write runner filenames (pt_eval_v2*.jsonl) into this directory")
     args = ap.parse_args()
@@ -799,7 +1008,7 @@ def main() -> int:
             print("curation:", p)
         return 2
     codes = [c.strip() for c in args.codes.split(",") if c.strip()] or None
-    b = build(args.db, args.out_dir, args.seed, args.per_subtype, codes)
+    b = build(args.db, args.out_dir, args.seed, args.per_subtype, codes, args.max_per_code)
     if args.stage:
         stage(args.out_dir, args.stage)
     print((args.out_dir / "v5_counts.txt").read_text(encoding="utf-8"))

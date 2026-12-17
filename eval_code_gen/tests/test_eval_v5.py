@@ -41,7 +41,11 @@ HOSPITALS = [
     ("ny_gamma__beta-north", "Beta Medical Center North", "NY", "gamma", "CPT", CODES),
     ("mn_delta__delta", "Delta Clinic", "MN", "delta", "CPT", ["45378"]),
     ("ny_delta__epsilon", "Epsilon Surgery Center", "NY", "delta", "CPT", []),
+    # one hospital name over two files: merged, so multi-campus
+    ("tx_zeta__zeta-main", "Zeta Medical Center", "TX", "zeta", "CPT", CODES),
+    ("tx_zeta__zeta-annex", "Zeta Medical Center", "TX", "zeta", "CPT", CODES),
 ]
+MIRRORED = "Gamma Hospital"     # its inpatient row repeats the outpatient price (a split "both" row)
 
 
 def write_hospital(con, path: Path, name, state, system, column, codes) -> None:
@@ -50,7 +54,8 @@ def write_hospital(con, path: Path, name, state, system, column, codes) -> None:
     for i, code in enumerate(codes):
         for j, (payer, plan) in enumerate(PAYERS):
             for setting in ("outpatient", "inpatient"):
-                rate = 100.0 + 37 * i + 11 * j + (5 if setting == "inpatient" else 0) + len(name)
+                bump = 0 if name == MIRRORED else (5 if setting == "inpatient" else 0)
+                rate = 100.0 + 37 * i + 11 * j + bump + len(name) + (3 if "annex" in str(path) else 0)
                 cpt, hcpcs = (code, None) if column == "CPT" else (None, code)
                 rows.append((rid, name, payer, plan, setting, f"PROC {code}", cpt, hcpcs,
                              rate * 2.5, rate * 1.5, rate, "fee schedule", "facility"))
@@ -91,7 +96,7 @@ def snapshot(tmp_path_factory):
 @pytest.fixture(scope="module")
 def built(snapshot):
     base, _, db = snapshot
-    b = v5.build(db, base / "out", seed=13, per_subtype=8, codes=CODES)
+    b = v5.build(db, base / "out", seed=13, per_subtype=8, codes=CODES, max_per_code=4)
     load = lambda n: [json.loads(l) for l in (base / "out" / n).read_text().splitlines() if l]
     return b, load("pt_eval_v5.jsonl"), load("pt_eval_v5_meta.jsonl"), load("pt_eval_v5_targets.jsonl"), db
 
@@ -102,6 +107,7 @@ def test_snapshot_reads_parquet_only_and_namespaces_row_ids(snapshot):
     con = duckdb.connect(str(db), read_only=True)
     files = [r[0] for r in con.execute("SELECT file FROM snapshot_files").fetchall()]
     assert len(files) == len(HOSPITALS) and not any(f.endswith(".tmp") for f in files)
+    assert con.execute("SELECT n_files FROM hospitals WHERE hospital = 'Zeta Medical Center'").fetchone()[0] == 2
     ids = [r[0] for r in con.execute("SELECT row_id FROM rows_ext").fetchall()]
     assert len(ids) == len(set(ids)), "row ids collide across files"
     assert all(":" in i for i in ids)
@@ -140,7 +146,7 @@ def test_stratified_queue_alternates_states_and_weights_hospitals_equally(snapsh
 
 def test_rebuild_is_byte_identical(snapshot, built):
     base, _, db = snapshot
-    v5.build(db, base / "again", seed=13, per_subtype=8, codes=CODES)
+    v5.build(db, base / "again", seed=13, per_subtype=8, codes=CODES, max_per_code=4)
     for name in ("pt_eval_v5.jsonl", "pt_eval_v5_meta.jsonl", "pt_eval_v5_targets.jsonl",
                  "eval_combined_v5.csv", "pt_eval_v5_snapshot.json"):
         assert (base / "out" / name).read_bytes() == (base / "again" / name).read_bytes(), name
@@ -212,9 +218,27 @@ def test_d1_is_absent_file_wide_for_every_acceptable_code(built):
     con.close()
 
 
+def test_d2_auto_insurer_variant(built):
+    b, cases, meta, _, db = built
+    auto = [(c, m) for c, m in zip(cases, meta) if m.get("variant") == "auto_insurer"]
+    invented = [m for m in meta if m.get("variant") == "invented_service"]
+    assert auto and abs(len(auto) - len(invented)) <= 1
+    con = duckdb.connect(str(db), read_only=True)
+    for case, m in auto:
+        assert m["auto_insurer"] in case["eval_query"]
+        assert m["expected_behavior"] == "abstain" and m["pivot_code"]
+        hits = con.execute("SELECT count(*) FROM rows_ext WHERE payer ILIKE ? OR plan ILIKE ?",
+                           [f"%{m['auto_insurer']}%"] * 2).fetchone()[0]
+        assert hits == 0
+        # the procedure is priced at that hospital: only the insurer makes it unanswerable
+        assert con.execute("SELECT count(*) FROM combos WHERE code = ? AND hospital = ?",
+                           [m["pivot_code"], case["ground_truth_hospital_name"]]).fetchone()[0]
+    con.close()
+
+
 def test_d2_services_pass_the_corpus_check(built):
     _, _, meta, _, _ = built
-    used = {m["invented_service"] for m in meta if m["subtype"] == "D2"}
+    used = {m["invented_service"] for m in meta if m["subtype"] == "D2" and m.get("invented_service")}
     assert used and "a left-handed colonoscopy" not in used
     assert used <= set(v5.INVENTED_SERVICES)
 
@@ -230,7 +254,8 @@ def test_schema_is_v4_compatible(snapshot, built):
         if case["ground_truth_row_ids"]:
             assert isinstance(m["rate"], float)
         if m["subtype"] == "D2":
-            assert case["eval_id"].startswith("NONE_")
+            assert case["eval_id"].startswith("NONE_") == (m["variant"] == "invented_service")
+            assert not case["ground_truth_row_ids"] and case["ground_truth_insurance_provider"] is None
     v5.stage(base / "out", base / "stage")
     staged = [json.loads(l) for l in (base / "stage" / "pt_eval_v2.jsonl").read_text().splitlines()]
     assert [s["eval_id"] for s in staged] == [c["eval_id"] for c in cases]
@@ -336,7 +361,82 @@ def test_a0_is_drawn_last_and_leaves_other_ids_unchanged(snapshot, built, monkey
             assert f"CPT {m['pivot_code']}" in case["eval_query"]
             assert codes_v3.CPT_LAY[m["pivot_code"]] not in case["eval_query"]
     monkeypatch.setattr(v5, "GEN_ORDER", tuple(s for s in v5.GEN_ORDER if s != "A0"))
-    v5.build(db, base / "no_a0", seed=13, per_subtype=8, codes=CODES)
+    v5.build(db, base / "no_a0", seed=13, per_subtype=8, codes=CODES, max_per_code=4)
     without = (base / "no_a0" / "pt_eval_v5.jsonl").read_text().splitlines()
     with_a0 = [l for l in (base / "out" / "pt_eval_v5.jsonl").read_text().splitlines() if "_A0\"" not in l]
     assert without == with_a0
+
+
+
+# ── 1,200-case layout rules ─────────────────────────────────────────────────
+def test_code_cap_holds(snapshot):
+    base, _, db = snapshot
+    b = v5.build(db, base / "capped", seed=13, per_subtype=8, codes=CODES)   # default cap 3
+    per = Counter((m["subtype"], m["cluster"]) for m in b.meta)
+    assert max(per.values()) <= v5.MAX_PER_CODE
+    assert all(Counter(m["subtype"] for m in b.meta)[s] <= 2 * v5.MAX_PER_CODE for s in v5.SUBTYPES if s != "D2")
+
+
+def test_multi_campus_kept_out_of_hospital_level_subtypes(built):
+    b, cases, meta, _, _ = built
+    assert b.u.hospital_info["Zeta Medical Center"]["multi_campus"]
+    for case, m in zip(cases, meta):
+        if m["subtype"] in v5.HOSPITAL_LEVEL:
+            assert case["ground_truth_hospital_name"] != "Zeta Medical Center", case["eval_id"]
+    others = {c["ground_truth_hospital_name"] for c, m in zip(cases, meta) if m["subtype"] not in v5.HOSPITAL_LEVEL}
+    assert "Zeta Medical Center" in others        # still usable where one hospital is not the point
+
+
+def test_mirrored_pair_is_one_unit_and_one_price(built):
+    b, cases, meta, targets, db = built
+    gamma = [u for u in b.u.units["45378"] if u["row"]["hospital"] == "Gamma Hospital"]
+    assert len(gamma) == len({u["key"] for u in gamma}) == len(PAYERS)   # not 2 x payers
+    con = duckdb.connect(str(db), read_only=True)
+    for case, m, t in zip(cases, meta, targets):
+        if case["ground_truth_hospital_name"] == "Gamma Hospital" and case["ground_truth_row_ids"]:
+            assert len(case["ground_truth_row_ids"]) == 2 * m["n_prices"]     # both copies keyed
+            assert t["step07_expected_values"]["n_rows"] == len(t["step06_row_ids_pipeline"]) // 2
+    con.close()
+
+
+# ── confidence intervals ────────────────────────────────────────────────────
+import v5_ci  # noqa: E402
+
+
+def test_interval_numbers():
+    lo, hi = v5_ci.wilson(146, 150)                      # 97.3% at n = 150
+    assert abs(lo - 0.93345) < 1e-4 and abs(hi - 0.98958) < 1e-4
+    assert abs(v5_ci.clopper_pearson(150, 150)[0] - 0.025 ** (1 / 150)) < 1e-6   # 97.6%
+    assert abs(v5_ci.wilson(150, 150)[0] - 150 / (150 + v5_ci.Z ** 2)) < 1e-9
+    lo, hi = v5_ci.clopper_pearson(5, 10)
+    assert abs(lo - 0.187086) < 1e-4 and abs(hi - 0.812914) < 1e-4    # textbook values
+    lo, hi = v5_ci.wilson(1170, 1200)
+    assert 0.964 < lo < 0.966 and 0.981 < hi < 0.983
+
+
+def test_cluster_bootstrap_is_seeded_and_wider_for_clustered_failures():
+    spread = {f"c{i}": [i != 0] * 3 for i in range(50)}           # one code fails all 3
+    even = {f"c{i}": [True, True, i % 3 != 0] for i in range(50)}  # failures spread out
+    assert v5_ci.cluster_bootstrap(spread, 2000) == v5_ci.cluster_bootstrap(spread, 2000)
+    w = lambda iv: iv[1] - iv[0]
+    assert w(v5_ci.cluster_bootstrap(spread, 2000)) <= w(v5_ci.cluster_bootstrap(even, 2000)) + 0.05
+
+
+def test_scoring_uses_the_runner_rule(snapshot, built):
+    base, *_ = snapshot
+    cases = [json.loads(l) for l in (base / "out" / "pt_eval_v5.jsonl").read_text().splitlines()]
+    meta = {m["eval_id"]: m for m in map(json.loads, (base / "out" / "pt_eval_v5_meta.jsonl").read_text().splitlines())}
+    records = []
+    for c in cases:
+        m = meta[c["eval_id"]]
+        if c["ground_truth_row_ids"]:     # a perfect answer: key code, key rate, figure cited
+            records.append({"eval_id": c["eval_id"], "n_rows_gt": len(c["ground_truth_row_ids"]),
+                            "codes_pred": c["ground_truth_codes"], "rates_pred": [m["rate"]],
+                            "cash_pred": [], "rates": {"cited": [m["rate"]]}})
+        else:                             # silent on clarify/abstain
+            records.append({"eval_id": c["eval_id"], "n_rows_gt": 0, "rates": {"cited": []}})
+    scored = v5_ci.score(records, base / "out")
+    assert len(scored) == len(cases) and all(ok for *_, ok in scored.values())
+    records[0]["rates_pred"] = [0.01]     # the price the runner looks for is gone
+    assert not v5_ci.score(records, base / "out")[records[0]["eval_id"]][2]
+    assert "| total |" in v5_ci.table(scored, reps=200)
