@@ -265,3 +265,26 @@ def test_family_siblings_add_the_neighbouring_variants_of_a_code():
         [{"code": "71048", "text": index["71048"]}], [], priced, {}, siblings)
     assert [(c["code"], c["source"]) for c in merged] == [
         ("71045", "family"), ("71046", "family"), ("71048", "search")]
+
+
+def test_a_without_then_with_contrast_pair_becomes_the_combined_study():
+    """70551 + 70552 for "without and then with contrast": 3 of the 13 code misses."""
+    from pt_healthcare import mrf_codes
+
+    index = {"70551": "Magnetic resonance imaging, brain, including brainstem; without contrast material(s)",
+             "70552": "Magnetic resonance imaging, brain, including brainstem; with contrast material(s)",
+             "70553": "Magnetic resonance imaging, brain, including brainstem; without contrast "
+                      "material(s), followed by contrast material(s) and further sequences",
+             "70540": "Magnetic resonance imaging, orbit, face, and/or neck; without contrast material(s)"}
+    priced = {code: {"n_hospitals": 5} for code in index}
+    describe = lambda codes: {code: index.get(code, "") for code in codes}
+    both = "an MRI of my brain without contrast and then with contrast"
+
+    assert mrf_codes.combined_contrast_codes(["70551", "70552"], both, describe, priced) == ["70553"]
+    # one phase asked, or the combined code already chosen: unchanged
+    assert mrf_codes.combined_contrast_codes(["70552"], "an MRI of my brain with contrast",
+                                             describe, priced) == ["70552"]
+    assert mrf_codes.combined_contrast_codes(["70553"], both, describe, priced) == ["70553"]
+    # no priced combined study: unchanged
+    assert mrf_codes.combined_contrast_codes(
+        ["70551"], both, describe, {"70551": {"n_hospitals": 1}}) == ["70551"]

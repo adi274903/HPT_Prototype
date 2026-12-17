@@ -130,6 +130,20 @@ class HealthcarePricingPipeline:
         return keep.reset_index(drop=True), dropped
 
     # ------------------------------------------------------------------
+    def _index_texts(self, codes, known=None):
+        """``{code: index descriptor}``, from ``known`` first, then the index."""
+        known = known or {}
+        text = {code: known[code] for code in codes if code in known}
+        missing = [code for code in codes if code not in text]
+        if not missing:
+            return text
+        cpt_found, hcpcs_found, _, _ = self._lookup_stated(missing)
+        for frame in (cpt_found, hcpcs_found):
+            for record in frame.to_dict(orient="records"):
+                text[str(record["code"]).upper()] = str(record.get("text") or "")
+        return text
+
+    # ------------------------------------------------------------------
     def _consensus(self, categorized, user_query, cpt_candidates, hcpcs_candidates, log):
         """Merge the model's own codes into the candidates (see mrf_codes.merge_candidates).
 
@@ -159,19 +173,9 @@ class HealthcarePricingPipeline:
                 for record in frame.to_dict(orient="records"):
                     index_text[str(record["code"]).upper()] = str(record.get("text") or "")
 
-        def describe(codes):
-            text = {code: known[code] for code in codes if code in known}
-            missing = [code for code in codes if code not in text]
-            if not missing:
-                return text
-            cpt_found, hcpcs_found, _, _ = self._lookup_stated(missing)
-            for frame in (cpt_found, hcpcs_found):
-                for record in frame.to_dict(orient="records"):
-                    text[str(record["code"]).upper()] = str(record.get("text") or "")
-            return text
-
         anchors = [*proposed, *[str(item.get("code", "")).upper() for item in searched[:5]]]
-        siblings = mrf_codes.family_siblings(anchors, describe, self.priced_codes())
+        siblings = mrf_codes.family_siblings(
+            anchors, lambda codes: self._index_texts(codes, known), self.priced_codes())
         merged = mrf_codes.merge_candidates(searched, proposed, self.priced_codes(), index_text,
                                             siblings)
         log(f"Model proposed: {proposed}; in the index: "
@@ -466,6 +470,12 @@ class HealthcarePricingPipeline:
 
         output["cpt_list"] = list(dict.fromkeys(selected_cpt))
         output["hcpcs_list"] = list(dict.fromkeys(selected_hcpcs))
+        if route == "model" and hasattr(self.retriever, "lookup_cpt"):
+            combined = mrf_codes.combined_contrast_codes(
+                output["cpt_list"], user_query, self._index_texts, self.priced_codes())
+            if combined != output["cpt_list"]:
+                log(f"Without-then-with contrast asked: {output['cpt_list']} -> {combined}")
+                output["cpt_list"] = combined
 
         rejected_cpt = [
             code for code in requested_cpt if code.upper() not in retrieved_cpt_codes

@@ -1011,6 +1011,10 @@ class Runner:
                                        [*(decided.get("cpt_list") or []), *(decided.get("hcpcs_list") or [])])
                      if code]
         predicted_codes = sorted({code for code in requested if CODE_RX.fullmatch(code)})
+        if not stated:  # the model chose: a "without then with" pair is one study
+            predicted_codes = sorted(mrf_codes.combined_contrast_codes(
+                predicted_codes, query, lambda codes: {code: self._index_text(code) for code in codes},
+                self.pricer.priced_codes()))
         record["hallucinated_codes"] = sorted({code for code in requested if not CODE_RX.fullmatch(code)})
         record["codes_override"] = sorted(set(predicted_codes) - retrieved)
         record["codes_from_question"] = sorted(set(record["codes_override"]) & stated_codes(query))

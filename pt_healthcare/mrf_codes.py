@@ -18,7 +18,7 @@ and anything not shaped like a CPT or HCPCS Level II code (10-digit charge numbe
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
 # CPT: five digits, or four digits plus A (vaccines), F/T (Category II/III),
 # M (lab algorithms) or U (lab analyses). HCPCS Level II: a letter A-V plus four
@@ -210,6 +210,61 @@ def family_siblings(
                 if code not in anchors:
                     found.setdefault(code, text[code])
     return found
+
+
+#: "without contrast and then with contrast", "without then with", "with and without".
+_BOTH_PHASES = re.compile(
+    r"\bwithout\b(?:\s+contrast)?[\s,]+(?:and\s+then|and|then|followed\s+by)\s+with\b"
+    r"|\bwith\s+and\s+without\b|\bbefore\s+and\s+after\s+contrast\b",
+    re.IGNORECASE)
+_COMBINED = re.compile(r"without contrast.*followed by contrast", re.IGNORECASE)
+_PHASE = re.compile(r"[;,]?\s*(?:without|with)\s+contrast.*$", re.IGNORECASE)
+
+
+def _imaging_stem(text: str) -> str:
+    """The study without its contrast phase: "Computed tomography, abdomen"."""
+    return _PHASE.sub("", str(text)).strip(" ;,").casefold()
+
+
+def combined_contrast_codes(
+    codes: Sequence[str],
+    question: str,
+    describe: Callable[[List[str]], Mapping[str, str]],
+    priced: Mapping[str, Mapping[str, Any]],
+    span: int = 20,
+) -> List[str]:
+    """Swap a "without" / "with" contrast pair for the study that does both.
+
+    CPT bills an imaging study done without and then with contrast as one code
+    ("..., without contrast material, followed by contrast material(s) and further
+    sections": 70553, 74170, 74178), never as the two single-phase codes. Asked for
+    exactly that, MedGemma returned the pair (70551 + 70552, 74150 + 74160, 74176 +
+    74177: 3 of the 13 code misses on the 2026-12-17 v4 run). When the question asks
+    for both phases, each single-phase code is replaced by the priced combined code
+    of the same study; anything else is returned unchanged.
+    """
+    codes = list(codes)
+    if not codes or not _BOTH_PHASES.search(question or ""):
+        return codes
+
+    numeric = [code for code in codes if code.isdigit()]
+    nearby = sorted({f"{int(code) + step:05d}" for code in numeric for step in range(-span, span + 1)
+                     if 0 < int(code) + step <= 99999})
+    text = {code: str(value or "") for code, value in describe(nearby).items()}
+
+    out: List[str] = []
+    for code in codes:
+        own = text.get(code, "")
+        if code.isdigit() and own and not _COMBINED.search(own) and re.search(r"contrast", own, re.I):
+            stem = _imaging_stem(own)
+            combined = [other for other in nearby
+                        if other in priced and _COMBINED.search(text.get(other, ""))
+                        and _imaging_stem(text[other]) == stem]
+            if combined:
+                code = min(combined, key=lambda other: abs(int(other) - int(code)))
+        if code not in out:
+            out.append(code)
+    return out
 
 
 def merge_candidates(
