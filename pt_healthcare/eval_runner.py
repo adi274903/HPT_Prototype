@@ -777,6 +777,15 @@ class Runner:
     # eval_id -> the asked plan's negotiated rate (load_key_rates), for answer_outcome
     key_rates: Optional[Dict[str, float]] = None
 
+    def _billing_vocabulary(self) -> set:
+        """Every word of the code index and the price file's billing descriptions."""
+        if getattr(self, "_vocabulary", None) is None:
+            texts = [text for family_codes in (self.catalog or {}).values()
+                     for text in family_codes.values()]
+            texts += [info.get("mrf_description") or "" for info in self.pricer.priced_codes().values()]
+            self._vocabulary = code_support.vocabulary(texts)
+        return self._vocabulary
+
     def _index_text(self, code: str) -> str:
         """The index descriptor for ``code``, "" when the index does not hold it."""
         for family_name in ("CPT", "HCPCS"):
@@ -1029,6 +1038,13 @@ class Runner:
                 named, categorized["medical"] or [query], chosen_texts)
             if unsupported:
                 record["no_code_guard"] = {"dropped": requested, "unsupported": unsupported}
+                requested = []
+        # A procedure word that no billing description anywhere uses is not a real
+        # procedure's (code_support.unknown_words): the chosen code is a stand-in.
+        if requested and not stated and self.no_code_guard and self.catalog and categorized["medical"]:
+            unknown = code_support.unknown_words(categorized["medical"], self._billing_vocabulary())
+            if unknown:
+                record["no_code_guard"] = {"dropped": requested, "unknown": unknown}
                 requested = []
         predicted_codes = sorted({code for code in requested if CODE_RX.fullmatch(code)})
         if not stated:  # the model chose: a "without then with" pair is one study

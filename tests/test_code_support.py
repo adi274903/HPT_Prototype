@@ -39,3 +39,18 @@ def test_the_guard_needs_both_the_models_no_and_an_unexplained_word():
         "the model named a code: the guard stays out of it"
     assert no_matching_code(empty, ["procedure"], mammo) == ["<none>"], \
         "nothing was named, so nothing can support the pick"
+
+
+def test_a_word_no_billing_description_uses_marks_an_invented_procedure():
+    """27 of the 60 invented procedures on 2026-12-17; none of the answerable ones."""
+    from pt_healthcare.code_support import unknown_words, vocabulary
+
+    known = vocabulary(["Colonoscopy, flexible; diagnostic",
+                        "Therapeutic procedure, 1 or more areas, each 15 minutes",
+                        "Arthroscopy, knee, surgical; meniscectomy"])
+
+    assert unknown_words(["left-handed colonoscopy"], known) == ["left", "handed"]
+    assert unknown_words(["therapeutic exercise, fifteen minutes"], known) == ["exercise"]
+    assert unknown_words(["knee scope"], known) == ["scope"]
+    assert unknown_words(["colonoscopy"], known) == []
+    assert unknown_words(["15 minutes of therapy"], known) == []

@@ -130,6 +130,21 @@ class HealthcarePricingPipeline:
         return keep.reset_index(drop=True), dropped
 
     # ------------------------------------------------------------------
+    def _billing_vocabulary(self):
+        """Every word of the code index and the price file's billing descriptions,
+        or None without the shipped index export (eval_dataset/code_catalog.json.gz)."""
+        if getattr(self, "_vocabulary", None) is None:
+            from .eval_runner import catalog_from_dataset
+
+            catalog = catalog_from_dataset()
+            if not catalog:
+                return None
+            texts = [text for family_codes in catalog.values() for text in family_codes.values()]
+            texts += [info.get("mrf_description") or "" for info in self.priced_codes().values()]
+            self._vocabulary = code_support.vocabulary(texts)
+        return self._vocabulary
+
+    # ------------------------------------------------------------------
     def _index_texts(self, codes, known=None):
         """``{code: index descriptor}``, from ``known`` first, then the index."""
         known = known or {}
@@ -451,6 +466,16 @@ class HealthcarePricingPipeline:
                         f"{chosen} do not cover {unsupported}. Codes dropped.")
                     output.update(use_codes="none", cpt_list=[], hcpcs_list=[],
                                   no_matching_code=unsupported)
+
+            # A procedure word no billing description anywhere uses is not a real
+            # procedure's: the chosen code is a stand-in (code_support.unknown_words).
+            vocabulary = self._billing_vocabulary() if chosen and config.no_code_guard() else None
+            if vocabulary and output.get("cpt_list") is not None and categorized.get("medical"):
+                unknown = code_support.unknown_words(categorized["medical"], vocabulary)
+                if unknown and (output.get("cpt_list") or output.get("hcpcs_list")):
+                    log(f"No billing code uses {unknown}: no such procedure. Codes dropped.")
+                    output.update(use_codes="none", cpt_list=[], hcpcs_list=[],
+                                  no_matching_code=unknown)
 
         # ---------------------------------------------------------
         # 5. Validate codes

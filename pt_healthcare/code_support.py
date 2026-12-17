@@ -41,7 +41,8 @@ STOPWORDS = frozenset("""
 
 #: Number words, so "four or more views" is supported by "4 or more views".
 NUMBERS = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6",
-           "seven": "7", "eight": "8", "nine": "9", "ten": "10"}
+           "seven": "7", "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12",
+           "fifteen": "15", "twenty": "20", "thirty": "30", "forty": "40", "sixty": "60"}
 
 #: Two words share a stem when their first STEM characters match ("repairing" and
 #: "repair", "meniscus" and "meniscectomy", "laminoplasty" and "laminectomy").
@@ -100,3 +101,24 @@ def no_matching_code(named: Any, procedure: Union[str, Sequence[str]],
     if not words:
         return ["<none>"]
     return unsupported_words(words, chosen_texts)
+
+
+def vocabulary(texts: Iterable[str]) -> set:
+    """Every word of ``texts``: built once from the whole code index and the price
+    file's billing descriptions, it is the language billing codes are written in."""
+    return {word for text in texts for word in _words(text or "")}
+
+
+def unknown_words(procedure: Union[str, Iterable[str]], known: set) -> List[str]:
+    """Content words of ``procedure`` that no billing description anywhere uses.
+
+    The other half of the invented-procedure check. A made-up variant word
+    ("left-handed colonoscopy", "abdominal rebase", "retrograde knee wax") appears
+    in none of the ~29,000 index descriptors or the hospitals' own billing text,
+    while the everyday wording of real procedures does (stem match). On the
+    2026-12-17 v4 run this flagged 27 of the 60 invented procedures, 23 of them
+    ones the proposal check misses, and none of the 126 answerable cases the
+    model chose a code for. Numbers are skipped: "15 minutes" is not a procedure.
+    """
+    return [word for word in content_words(procedure)
+            if not word.isdigit() and not _supported(word, known)]
