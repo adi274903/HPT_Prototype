@@ -786,6 +786,21 @@ class Runner:
             self._vocabulary = code_support.vocabulary(texts)
         return self._vocabulary
 
+    def _billing_documents(self) -> List[set]:
+        """The word set of each index descriptor and billing description."""
+        if getattr(self, "_documents", None) is None:
+            texts = [text for family_codes in (self.catalog or {}).values()
+                     for text in family_codes.values()]
+            texts += [info.get("mrf_description") or "" for info in self.pricer.priced_codes().values()]
+            self._documents = [set(re.findall(r"[a-z0-9]+", str(text).lower())) for text in texts if text]
+        return self._documents
+
+    def _descriptors(self) -> Dict[str, List[str]]:
+        """Index descriptors of 4+ words (mrf_codes.quoted_descriptor_codes)."""
+        if getattr(self, "_descriptor_index", None) is None:
+            self._descriptor_index = mrf_codes.descriptor_index(self.catalog or {})
+        return self._descriptor_index
+
     def _index_text(self, code: str) -> str:
         """The index descriptor for ``code``, "" when the index does not hold it."""
         for family_name in ("CPT", "HCPCS"):
@@ -951,11 +966,21 @@ class Runner:
         record["route"] = ("model" if not stated else
                            "stated_code" if any(coverage[code] for code in stated) else
                            "stated_code_unpriced")
+        # No typed code, but the question quotes a code's index descriptor word for
+        # word: that names the code as surely (mrf_codes.quoted_descriptor_codes).
+        described: List[str] = []
+        if not stated and self.catalog:
+            quoted = mrf_codes.quoted_descriptor_codes(query, self._descriptors(), self.pricer.priced_codes())
+            described = sorted(quoted)
+            if described:
+                record["route"] = "stated_description"
+                record["quoted_descriptor"] = quoted
+        fixed = stated or described
         proposal_text: Optional[str] = None
         named: Dict[str, Any] = {}
-        if stated:
-            decided: Dict[str, Any] = {"cpt_list": [c for c in stated if not is_hcpcs(c)],
-                                       "hcpcs_list": [c for c in stated if is_hcpcs(c)]}
+        if fixed:
+            decided: Dict[str, Any] = {"cpt_list": [c for c in fixed if not is_hcpcs(c)],
+                                       "hcpcs_list": [c for c in fixed if is_hcpcs(c)]}
         else:
             if self.decide_mode == "consensus":
                 proposal_prompt = build_proposal_prompt(categorized["medical"] or [query], query)
@@ -1028,7 +1053,7 @@ class Runner:
         # The model said, before seeing any candidates, that no code exists; a pick
         # whose description leaves the procedure's words unexplained is then the
         # nearest real code, not this procedure (code_support).
-        if requested and not stated and self.decide_mode == "consensus" and self.no_code_guard:
+        if requested and not fixed and self.decide_mode == "consensus" and self.no_code_guard:
             priced_info = self.pricer.priced_codes()
             chosen_texts = [text for code in requested
                             for text in (self._index_text(code),
@@ -1041,13 +1066,26 @@ class Runner:
                 requested = []
         # A procedure word that no billing description anywhere uses is not a real
         # procedure's (code_support.unknown_words): the chosen code is a stand-in.
-        if requested and not stated and self.no_code_guard and self.catalog and categorized["medical"]:
+        if requested and not fixed and self.no_code_guard and self.catalog and categorized["medical"]:
             unknown = code_support.unknown_words(categorized["medical"], self._billing_vocabulary())
             if unknown:
                 record["no_code_guard"] = {"dropped": requested, "unknown": unknown}
                 requested = []
+        # A hyphenated technique word whose halves no billing description uses
+        # together ("standing-wave") is invented (code_support.invented_compounds).
+        if requested and not fixed and self.no_code_guard and self.catalog and categorized["medical"]:
+            invented = code_support.invented_compounds(categorized["medical"], self._billing_documents())
+            if invented:
+                record["no_code_guard"] = {"dropped": requested, "invented": invented}
+                requested = []
+        describe = lambda codes: {code: self._index_text(code) for code in codes}
+        if requested and not fixed:  # no guidance add-on priced as the procedure
+            chosen = mrf_codes.drop_guidance(requested, describe)
+            if chosen != requested:
+                record["adjusted"] = {"from": requested, "to": chosen}
+                requested = chosen
         predicted_codes = sorted({code for code in requested if CODE_RX.fullmatch(code)})
-        if not stated:  # the model chose: a "without then with" pair is one study
+        if not fixed:  # the model chose: a "without then with" pair is one study
             predicted_codes = sorted(mrf_codes.combined_contrast_codes(
                 predicted_codes, query, lambda codes: {code: self._index_text(code) for code in codes},
                 self.pricer.priced_codes()))

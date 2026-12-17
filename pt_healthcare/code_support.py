@@ -122,3 +122,28 @@ def unknown_words(procedure: Union[str, Iterable[str]], known: set) -> List[str]
     """
     return [word for word in content_words(procedure)
             if not word.isdigit() and not _supported(word, known)]
+
+
+#: Words that place a compound rather than name a technique: "thigh-side part".
+PLACEMENT = frozenset({"side", "sided"})
+
+
+def invented_compounds(procedure: Union[str, Iterable[str]], documents: Sequence[set]) -> List[str]:
+    """Hyphenated technique words whose two halves no billing description uses together.
+
+    The word check (``unknown_words``) passes "standing-wave colonoscopy": "standing"
+    and "wave" each appear somewhere ("shock wave"). A real compound's halves meet in
+    some description ("x-ray", "re-evaluation", "heat-treat" for thermal treatment);
+    on the 720 v3 questions only invented ones ("standing-wave", "cranio-massage",
+    "left-handed") have none. ``documents`` are the word sets of every index
+    descriptor and billing description; a half that is a stopword, a placement
+    word or under 3 letters leaves the compound unchecked.
+    """
+    text = procedure if isinstance(procedure, str) else " ".join(str(p) for p in procedure)
+    found: List[str] = []
+    for first, second in re.findall(r"\b([a-z][a-z0-9]*)-([a-z][a-z0-9]*)\b", text.lower()):
+        if any(len(word) < 3 or word in STOPWORDS or word in PLACEMENT for word in (first, second)):
+            continue
+        if not any(_supported(first, words) and _supported(second, words) for words in documents):
+            found.append(f"{first}-{second}")
+    return list(dict.fromkeys(found))

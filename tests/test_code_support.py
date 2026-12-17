@@ -54,3 +54,14 @@ def test_a_word_no_billing_description_uses_marks_an_invented_procedure():
     assert unknown_words(["knee scope"], known) == ["scope"]
     assert unknown_words(["colonoscopy"], known) == []
     assert unknown_words(["15 minutes of therapy"], known) == []
+
+
+def test_invented_compounds():
+    from pt_healthcare.code_support import invented_compounds
+
+    documents = [{"shock", "wave", "lithotripsy"}, {"standing", "radiologic", "examination"},
+                 {"radiologic", "x", "ray"}, {"thermal", "heat", "treatment"}]
+    assert invented_compounds(["standing-wave colonoscopy"], documents) == ["standing-wave"]
+    assert invented_compounds("an upper scope where they heat-treat my reflux", documents) == []
+    assert invented_compounds("chest x-ray", documents) == []
+    assert invented_compounds("a hip revision of the thigh-side part", documents) == []

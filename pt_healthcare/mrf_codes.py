@@ -267,6 +267,61 @@ def combined_contrast_codes(
     return out
 
 
+def _norm_words(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", str(text).casefold()))
+
+
+def descriptor_index(catalog: Mapping[str, Mapping[str, str]], min_words: int = 4) -> Dict[str, List[str]]:
+    """``{normalised descriptor: [codes]}`` for every index descriptor of at least
+    ``min_words`` words, for quoted_descriptor_codes."""
+    index: Dict[str, List[str]] = {}
+    for family_codes in catalog.values():
+        for code, text in family_codes.items():
+            words = _norm_words(text)
+            if len(words.split()) >= min_words:
+                index.setdefault(words, []).append(str(code).upper())
+    return index
+
+
+def quoted_descriptor_codes(question: str, descriptors: Mapping[str, Sequence[str]],
+                            priced: Mapping[str, Any]) -> Dict[str, str]:
+    """Priced codes whose index descriptor the question quotes word for word.
+
+    A question that spells out the official descriptor ("billing revision or
+    replacement, knee joint") names its code as surely as one that types it, but the
+    categorizer may keep only part of it ("knee joint") and the search then never
+    sees the code. On the 720 v3 questions, 30 quote a descriptor of 4+ words for a
+    priced code, and all 30 are that question's key code. A descriptor inside a
+    longer quoted one is dropped, so the longest quote wins.
+    """
+    text = f" {_norm_words(question)} "
+    quoted = [words for words in descriptors if f" {words} " in text]
+    quoted = [words for words in quoted
+              if not any(other != words and f" {words} " in f" {other} " for other in quoted)]
+    return {code: words for words in quoted for code in descriptors[words] if code in priced}
+
+
+#: An imaging-guidance code: "Ultrasound guidance for biopsy", "Fluoroscopic
+#: guidance for needle placement". Billed with a procedure, never the procedure.
+_GUIDANCE = re.compile(
+    r"^(?:ultrasound|ultrasonic|fluoroscopic|computed tomography|magnetic resonance"
+    r"|mammographic|radiological|stereotactic)\s+guidance\b", re.IGNORECASE)
+
+
+def drop_guidance(codes: Sequence[str], describe: Callable[[List[str]], Mapping[str, str]]) -> List[str]:
+    """The codes without imaging-guidance add-ons, when a procedure code is also there.
+
+    Asked about "an upper scope with ultrasound and a fine needle sample", MedGemma
+    picked 43238 and 76942 (ultrasound guidance for the needle). Where the asked
+    hospital does not price 43238, the answer then quoted the guidance fee as the
+    procedure's price. The procedure's price is the answer; guidance alone is kept
+    only when it is all that was picked. No v3 key holds a guidance code.
+    """
+    text = {code: str(value or "") for code, value in describe(list(codes)).items()}
+    procedures = [code for code in codes if not _GUIDANCE.search(text.get(code, ""))]
+    return procedures if procedures else list(codes)
+
+
 def merge_candidates(
     searched: Iterable[Mapping[str, Any]],
     proposed: Iterable[str],

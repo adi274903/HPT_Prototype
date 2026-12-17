@@ -52,9 +52,8 @@ def build_categorizer_prompt(user_query: str) -> str:
     Rules:
     - Copy the query's own wording for each entity.
     - For medical, copy the whole phrase, not just the service name: keep what is
-      done (biopsy, remove a growth, stop bleeding), the body part, contrast, views,
-      sides, how it is reached (through the nose), what is used (a graft) and any
-      stated code.
+      done (biopsy, stop bleeding), the body part, contrast, views, sides, the
+      route (through the nose), the device (a graft) and any stated code.
     - Use an empty list when a category has nothing in it.
     - Never emit a bare category word: "hospital", "clinic", "doctor", "provider",
       "insurance" or "my plan" are not entities. A query asking which hospital to

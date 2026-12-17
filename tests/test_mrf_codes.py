@@ -98,3 +98,29 @@ def test_merge_marks_agreement_keeps_unpriced_real_codes_and_drops_made_up_ones(
     assert by_code["29881"]["billed_as"] == "ARTHRO KNEE MENISCECTOMY"
     assert by_code["27490"]["hospitals"] == 0, "real but unpriced stays visible"
     assert "99999" not in by_code, "not in the index: made up"
+
+
+def test_quoted_descriptor_codes_takes_the_longest_priced_quote():
+    from pt_healthcare.mrf_codes import descriptor_index, quoted_descriptor_codes
+
+    catalog = {"CPT": {"27486": "Revision or replacement, knee joint",
+                       "27487": "Revision or replacement, knee joint, all components",
+                       "97002": "Physical therapy re-evaluation"}}
+    index = descriptor_index(catalog)
+    priced = {"27486": {}, "27487": {}}
+    question = "Upmc East is billing revision or replacement, knee joint to Highmark. Price?"
+    assert quoted_descriptor_codes(question, index, priced) == {"27486": "revision or replacement knee joint"}
+    longer = "What is revision or replacement, knee joint, all components at Upmc East?"
+    assert list(quoted_descriptor_codes(longer, index, priced)) == ["27487"]
+    # an unpriced code is never named this way
+    assert quoted_descriptor_codes("a physical therapy re-evaluation", index, priced) == {}
+
+
+def test_drop_guidance_keeps_the_procedure():
+    from pt_healthcare.mrf_codes import drop_guidance
+
+    text = {"43238": "Upper gastrointestinal endoscopy; with endoscopic ultrasound guided fine needle aspiration",
+            "76942": "Ultrasound guidance for biopsy (e.g., core needle, fine needle aspiration)"}
+    describe = lambda codes: {code: text.get(code, "") for code in codes}
+    assert drop_guidance(["43238", "76942"], describe) == ["43238"]
+    assert drop_guidance(["76942"], describe) == ["76942"]
