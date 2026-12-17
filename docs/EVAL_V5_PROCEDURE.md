@@ -380,12 +380,15 @@ python3 eval_code_gen/v5_ci.py --set eval_dataset/v5 --records <runner records.j
 python3 eval_code_gen/v5_score.py --set eval_dataset/v5 --no-llm
 python3 eval_code_gen/colab_v5_validate.py --bundle eval_dataset/v5      # then the Colab steps in its docstring
 python3 -m pytest eval_code_gen/tests/test_eval_v5.py -q
-gsutil cp .cache/mrf_eval_v5.duckdb gs://data-517604-kw-exports/hpt_eval/mrf_eval_v5.duckdb
+tar -C .cache -I 'gzip -1' -cf .cache/mrf_eval_v5.duckdb.tar.gz mrf_eval_v5.duckdb   # 5.7 GB -> 2.2 GB
+sha256sum .cache/mrf_eval_v5.duckdb   # goes in the notebook's V5_DB_SHA
+gcloud storage cp .cache/mrf_eval_v5.duckdb.tar.gz gs://data-517604-kw-exports/hpt_eval/mrf_eval_v5.duckdb.tar.gz
 ```
 
 **The model run (Colab A100).** `notebooks/HPT_eval_colab.ipynb` with `BRANCH = "eval-v5"`
 and `EVAL_SET = "v5"` (the RUN ME cell sets the same two). Cell 2 copies the DB from
-`V5_DB_GCS` and warns if its snapshot hash differs from `pt_eval_v5_snapshot.json`;
+`V5_DB_GCS` (`.duckdb.tar.gz`, 2.2 GB), unpacks it with `tar -xzf`, deletes the archive, checks the sha256
+in `V5_DB_SHA`, and warns if its snapshot hash differs from `pt_eval_v5_snapshot.json`;
 cell 4 stops before the GPU run if the answer-key row ids do not resolve in it; cell 3 stages the set with `build_eval_v5.stage`. No MRF CSV
 is needed on Drive for v5.
 
