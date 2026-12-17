@@ -137,6 +137,8 @@ Rules:
   most likely first. At most 3 codes in total.
 - If you are not sure of a code, leave it out. Empty lists are a valid answer.
 - Everyday wording for a real procedure is normal; give that procedure's code.
+- Read the Query too: the Procedure line is a summary and can leave out a detail
+  (how the procedure is done, what is used, where) that changes the code.
 - If the procedure as asked does not exist, return empty lists: for example a real
   procedure with a technique, device or variant word attached that no billing code
   describes. Do not give the code of the plain procedure it resembles.
@@ -253,10 +255,17 @@ Rules:
 - A code with "hospitals": 0 has no published price. Choose it only if it is
   clearly the right code; the answer will then say no price is published.
 - A code the query states is the right code.
+- Read the Query too: the Procedure line is a summary and can leave out a detail
+  (how the procedure is done, what is used, where) that changes the code.
 - Every word that says which kind of procedure was asked (technique, device,
-  variant, body part, side) must be matched by the code's "text" or "billed_as",
-  in plain or technical words. A code for the plain procedure does not match a
-  variant of it that no candidate describes.
+  variant, approach, graft or implant type, body part, side) must be matched by
+  the code's "text" or "billed_as", in plain or technical words. A code for the
+  plain procedure does not match a variant of it that no candidate describes.
+- Never substitute a related code: a code for a different approach, a different
+  graft or implant, or a different action is not this procedure, even if more
+  hospitals price it. Never add a second code to cover a part the first code
+  lacks. Choose several codes only when the question asks about several
+  procedures, or when each code by itself describes the whole procedure.
 - If no candidate matches what was asked, or the procedure as asked does not
   exist, set "use_codes" to "none" and return empty lists. Do not choose the
   nearest code: empty lists are the correct answer then, and the reply will say

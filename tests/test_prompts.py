@@ -356,5 +356,10 @@ def test_propose_and_decide_prompts_have_a_no_code_path():
     assert 'set "use_codes" to "none" and return empty lists' in consensus
     assert "Do not choose the\n  nearest code" in consensus
 
+    # a real code that is not priced here must not be swapped for a priced neighbour
+    assert "Never substitute a related code" in consensus
+    assert "Never add a second code to cover a part the first code" in consensus
+    assert "Read the Query too" in consensus and "Read the Query too" in proposal
+
     search = build_decision_prompt({"medical": ["x"], "cpt_candidates": [], "hcpcs_candidates": []}, "q")
     assert '"none" with empty lists' in search
