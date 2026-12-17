@@ -1849,7 +1849,8 @@ def resolve_catalog(
 def build_client(backend: str, *, model: str, base_url: str, device: Optional[str] = None,
                  gguf: Optional[str] = None, n_gpu_layers: int = -1,
                  max_model_len: int = 8192, max_tokens: int = 512,
-                 gpu_memory_utilization: float = 0.90, dtype: str = "bfloat16") -> Any:
+                 gpu_memory_utilization: float = 0.90, dtype: str = "bfloat16",
+                 max_num_seqs: Optional[int] = None) -> Any:
     """One name in, one ``complete()``-shaped object out.
 
     ``vllm`` and ``llamacpp`` load the weights in this process — no server, no
@@ -1862,7 +1863,8 @@ def build_client(backend: str, *, model: str, base_url: str, device: Optional[st
     if choice == "vllm":
         return VLLMInProcessClient(model=model, max_model_len=max_model_len,
                                    gpu_memory_utilization=gpu_memory_utilization,
-                                   dtype=dtype, max_tokens=max_tokens)
+                                   dtype=dtype, max_tokens=max_tokens,
+                                   **({"max_num_seqs": max_num_seqs} if max_num_seqs else {}))
     if choice == "llamacpp":
         from . import config
 
@@ -1932,6 +1934,7 @@ def evaluate(
     gpu_memory_utilization: float = 0.90,
     dtype: str = "bfloat16",
     batch_size: int = 64,
+    max_num_seqs: Optional[int] = None,
     client: Optional[Any] = None,
     progress: Optional[Any] = print,
 ) -> Dict[str, Any]:
@@ -2003,7 +2006,7 @@ def evaluate(
                                   gguf=gguf, n_gpu_layers=n_gpu_layers,
                                   max_model_len=max_model_len, max_tokens=max_tokens,
                                   gpu_memory_utilization=gpu_memory_utilization,
-                                  dtype=dtype)
+                                  dtype=dtype, max_num_seqs=max_num_seqs or batch_size)
 
         catalog: Optional[Dict[str, Dict[str, str]]]
         try:
@@ -2076,6 +2079,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--gpu-memory-utilization", type=float, default=0.90)
     parser.add_argument("--batch-size", type=int, default=64,
                         help="cases generated together per round (vllm batches them)")
+    parser.add_argument("--max-num-seqs", type=int, default=None,
+                        help="vllm's cap on sequences in flight (default: the batch size)")
     parser.add_argument("--dtype", default="bfloat16",
                         help="vllm weights dtype; a T4 has no bfloat16, use float16")
     parser.add_argument("--dataset", default=None, help="dir with pt_eval_v2.jsonl (auto-detected)")
@@ -2115,6 +2120,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         n_gpu_layers=args.n_gpu_layers, max_model_len=args.max_model_len,
         gpu_memory_utilization=args.gpu_memory_utilization, dtype=args.dtype,
         batch_size=args.batch_size,
+        max_num_seqs=args.max_num_seqs,
     )
     print()
     print(format_report(report))
