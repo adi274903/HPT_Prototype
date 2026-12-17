@@ -5,6 +5,8 @@ import pandas as pd
 from pt_healthcare.vocabulary import (
     column_vocabulary,
     drop_placeholders,
+    fill_hospitals_from_question,
+    hospitals_named_in,
     move_payers_out_of_hospitals,
     resolve_to_vocabulary,
 )
@@ -165,6 +167,40 @@ def test_a_payer_filed_as_the_hospital_moves_back_to_the_insurers():
     # a real hospital stays, even a bare short name
     assert move_payers_out_of_hospitals(["Cole"], ["Humana"], hospitals, payers) == (
         ["Cole"], ["Humana"])
+
+
+HOSPITALS = ["Upmc Cole", "Upmc East", "Upmc Horizon", "Upmc Magee", "Upmc Mckeesport",
+             "Upmc St Margaret", "Upmc Washington"]
+
+
+def test_a_hospital_named_only_by_its_short_name_is_read_from_the_question():
+    """The 12 hospital misses on the 2026-12-17 v4 run: "Cole quoted me a price..."."""
+    payers = ["Humana", "UPMC Health Plan"]
+
+    assert hospitals_named_in(
+        "Cole quoted me a price for a hip revision under Humana Commercial — is that the negotiated rate?",
+        HOSPITALS, payers) == ["Upmc Cole"]
+    assert hospitals_named_in("McKeesport quoted me a price", HOSPITALS) == ["Upmc Mckeesport"]
+    assert hospitals_named_in("What does UPMC St. Margaret charge?", HOSPITALS) == ["Upmc St Margaret"]
+    assert hospitals_named_in("Magee's price for an MRI", HOSPITALS) == ["Upmc Magee"]
+
+
+def test_the_question_scan_skips_payer_names_and_lowercase_words():
+    payers = ["Horizon Health Plan", "City of Washington"]
+
+    assert hospitals_named_in("Is a knee MRI covered by Horizon Health Plan?", HOSPITALS, payers) == []
+    assert hospitals_named_in("I work for the City of Washington", HOSPITALS, payers) == []
+    assert hospitals_named_in("I live on the east side", HOSPITALS) == []
+    assert hospitals_named_in("What does a knee MRI cost?", HOSPITALS) == []
+
+
+def test_fill_keeps_a_resolved_hospital_and_replaces_an_unresolved_one():
+    question = "Magee quoted me a price under Highmark BCBS of PA UPMC Emergent"
+
+    assert fill_hospitals_from_question(["Upmc Cole"], question, HOSPITALS) == ["Upmc Cole"]
+    assert fill_hospitals_from_question(["UPMC Emergent"], question, HOSPITALS) == ["Upmc Magee"]
+    assert fill_hospitals_from_question([], question, HOSPITALS) == ["Upmc Magee"]
+    assert fill_hospitals_from_question([], "What does an MRI cost?", HOSPITALS) == []
 
 
 def test_resolve_without_a_vocabulary_passes_values_through():

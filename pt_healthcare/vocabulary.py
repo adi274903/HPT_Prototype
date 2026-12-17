@@ -30,6 +30,7 @@ a list while returning ``medical: []`` for a query that plainly named a procedur
 from __future__ import annotations
 
 import difflib
+import re
 from typing import Any, Iterable, List, Optional, Sequence
 
 #: Values we never want to offer as an entity.
@@ -271,6 +272,27 @@ def resolve_to_vocabulary(
     return list(dict.fromkeys(resolved))
 
 
+def fill_hospitals_from_question(
+    hospitals: Sequence[str],
+    question: str,
+    hospital_vocabulary: Sequence[str],
+    payer_vocabulary: Sequence[str] = (),
+    insurers: Optional[Iterable[str]] = None,
+) -> List[str]:
+    """Resolved hospitals, or the ones the question names when none resolved.
+
+    Only a list with no real entry is replaced: what resolved is the model's
+    reading and stays. When the text names no hospital either, the list is
+    returned as it was.
+    """
+    keys = {entry.casefold() for entry in hospital_vocabulary}
+    if any(value.casefold() in keys for value in hospitals):
+        return list(hospitals)
+
+    named = hospitals_named_in(question, hospital_vocabulary, payer_vocabulary, insurers)
+    return named or list(hospitals)
+
+
 def move_payers_out_of_hospitals(
     hospitals: Optional[Iterable[str]],
     insurers: Optional[Iterable[str]],
@@ -306,6 +328,53 @@ def move_payers_out_of_hospitals(
             kept.append(value)
 
     return kept, insurers
+
+
+def hospitals_named_in(
+    question: str,
+    hospital_vocabulary: Sequence[str],
+    payer_vocabulary: Sequence[str] = (),
+    insurers: Optional[Iterable[str]] = None,
+) -> List[str]:
+    """Hospitals the question names, read straight from its text.
+
+    The fallback for a hospital the model did not extract. A question that opens on
+    the bare facility name ("Cole quoted me a price ... under Humana Commercial")
+    leaves the hospital empty, or files a plan there; on the 2026-12-17 v4 run that
+    was all 12 hospital misses. Every entry is matched on its distinctive part, the
+    words most entries share ("Upmc") left optional, and a bare name must be
+    capitalised so that "east" in a sentence is not Upmc East. Payer names and the
+    extracted insurers are blanked first: "Horizon Health Plan" is not Upmc Horizon.
+    """
+    if not question or not hospital_vocabulary:
+        return []
+
+    text = question
+    blanks = [*payer_vocabulary, *(insurers or [])]
+    for name in sorted({name for name in blanks if name}, key=len, reverse=True):
+        text = re.sub(re.escape(name), lambda hit: " " * len(hit.group()), text, flags=re.IGNORECASE)
+
+    generic = _shared_tokens([entry.casefold() for entry in hospital_vocabulary])
+    found: List[str] = []
+
+    for entry in hospital_vocabulary:
+        words = entry.split()
+        prefix = [word for word in words if word.casefold() in generic]
+        name = [word for word in words if word.casefold() not in generic]
+        if not name:
+            continue
+
+        name_pattern = r"\W+".join(re.escape(word.rstrip(".")) for word in name)
+        prefix_pattern = r"\W+".join(re.escape(word) for word in prefix)
+        pattern = (rf"(?<!\w)(?P<prefix>{prefix_pattern}\W+)?(?P<name>{name_pattern})(?!\w)"
+                   if prefix else rf"(?<!\w)(?P<name>{name_pattern})(?!\w)")
+
+        for hit in re.finditer(pattern, text, flags=re.IGNORECASE):
+            if hit.groupdict().get("prefix") or hit.group("name")[0].isupper():
+                found.append(entry)
+                break
+
+    return found
 
 
 def _starts_with_name(term: str, name: str) -> bool:

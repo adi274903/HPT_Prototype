@@ -28,6 +28,7 @@ from .utils import clean_list
 from .vocabulary import (
     column_vocabulary,
     drop_placeholders,
+    fill_hospitals_from_question,
     move_payers_out_of_hospitals,
     resolve_to_vocabulary,
 )
@@ -502,6 +503,11 @@ class HealthcarePricingPipeline:
         insurers = resolve_to_vocabulary(
             drop_placeholders(raw_insurers, "insurer"),
             self.payer_names(),
+        )
+        # 4. A question that opens on the bare facility name ("Cole quoted me...")
+        #    often comes back with no hospital at all; read it from the text.
+        hospitals = fill_hospitals_from_question(
+            hospitals, user_query, self.hospital_names(), self.payer_names(), insurers,
         )
 
         if hospitals != raw_hospitals:

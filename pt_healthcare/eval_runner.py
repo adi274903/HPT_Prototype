@@ -69,7 +69,8 @@ from .prompts import (
     build_proposal_prompt,
 )
 from . import mrf_codes, router
-from .vocabulary import move_payers_out_of_hospitals, resolve_to_vocabulary
+from .vocabulary import (fill_hospitals_from_question, move_payers_out_of_hospitals,
+                         resolve_to_vocabulary)
 
 FIELD_ORDER = ("medical", "hospital", "insurer", "medication")
 
@@ -880,6 +881,8 @@ class Runner:
             categorized["hospital"], categorized["insurer"], self.pricer.hospitals, self.pricer.payers)
         hospitals = resolve_to_vocabulary(raw_hospitals, self.pricer.hospitals)
         insurers = resolve_to_vocabulary(raw_insurers, self.pricer.payers)
+        hospitals = fill_hospitals_from_question(
+            hospitals, query, self.pricer.hospitals, self.pricer.payers, insurers)
         record["resolved"] = {"hospital": hospitals, "insurer": insurers}
 
         # 3. retrieval --------------------------------------------------------
