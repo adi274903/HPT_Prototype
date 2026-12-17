@@ -177,6 +177,13 @@ def decide_mode() -> str:
     return mode if mode in ("consensus", "search") else "consensus"
 
 
+def no_code_guard() -> bool:
+    """In consensus mode, drop the decision's codes when the model's own proposal
+    named no code and the chosen codes do not describe the procedure's words (see
+    ``code_support``). On by default; ``PT_NO_CODE_GUARD=0`` turns it off."""
+    return _get("PT_NO_CODE_GUARD", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
 def candidate_depth() -> int:
     """In ``priced`` mode retrieval fetches ``top_k * depth`` codes per family and
     keeps the first ``top_k`` that are priced: 58% of the index's CPT entries and

@@ -21,7 +21,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 
 import pandas as pd
 
-from . import config, mrf_codes, router
+from . import code_support, config, mrf_codes, router
 from .parsing import parse_json_output, split_reasoning
 from .pricing import sql_answer
 from .utils import clean_list
@@ -130,11 +130,12 @@ class HealthcarePricingPipeline:
     def _consensus(self, categorized, user_query, cpt_candidates, hcpcs_candidates, log):
         """Merge the model's own codes into the candidates (see mrf_codes.merge_candidates).
 
-        Returns the merged (cpt, hcpcs) frames, or the inputs unchanged when the engine
-        or retriever cannot do it (a test double, an engine without ``propose``).
+        Returns the merged (cpt, hcpcs) frames, whether they were merged, and the parsed
+        proposal; the inputs unchanged when the engine or retriever cannot do it (a test
+        double, an engine without ``propose``).
         """
         if not hasattr(self.engine, "propose"):
-            return cpt_candidates, hcpcs_candidates, False
+            return cpt_candidates, hcpcs_candidates, False, {}
 
         raw = self.engine.propose(categorized.get("medical") or [user_query], user_query)
         try:
@@ -170,7 +171,7 @@ class HealthcarePricingPipeline:
             frame.insert(0, "score", 0.0)
             frame.insert(0, "rank", range(1, len(frame) + 1))
             frames.append(frame)
-        return frames[0], frames[1], True
+        return frames[0], frames[1], True, named
 
     # ------------------------------------------------------------------
     def _lookup_stated(self, codes: List[str]):
@@ -381,8 +382,9 @@ class HealthcarePricingPipeline:
             log("STEP 4/7 — Asking decision model to select relevant candidate codes")
 
             consensus = False
+            named: Dict[str, Any] = {}
             if self.decide_mode == "consensus":
-                cpt_candidates, hcpcs_candidates, consensus = self._consensus(
+                cpt_candidates, hcpcs_candidates, consensus, named = self._consensus(
                     categorized, user_query, cpt_candidates, hcpcs_candidates, log)
 
             decision_context: Mapping[str, Any] = {
@@ -407,6 +409,27 @@ class HealthcarePricingPipeline:
             log(f"\nDecision completed in {time.perf_counter() - t0:.2f}s{self._speed()}")
             log("Unvalidated decision:")
             log(str(output))
+
+            # The model said, before seeing any candidates, that no code exists; a pick
+            # whose description leaves the procedure's words unexplained is then the
+            # nearest real code, not this procedure (code_support).
+            chosen = [str(code).strip().upper() for code in
+                      [*clean_list(output.get("cpt_list", [])),
+                       *clean_list(output.get("hcpcs_list", []))]]
+            if chosen and consensus and config.no_code_guard():
+                described = {
+                    str(item.get("code", "")).strip().upper(): [item.get("text"), item.get("billed_as")]
+                    for frame in (cpt_candidates, hcpcs_candidates)
+                    for item in frame.to_dict(orient="records")}
+                unsupported = code_support.no_matching_code(
+                    named, categorized.get("medical") or [user_query],
+                    [str(text) for code in chosen for text in described.get(code, [])
+                     if isinstance(text, str) and text])
+                if unsupported:
+                    log(f"No code describes this procedure: the model named none, and "
+                        f"{chosen} do not cover {unsupported}. Codes dropped.")
+                    output.update(use_codes="none", cpt_list=[], hcpcs_list=[],
+                                  no_matching_code=unsupported)
 
         # ---------------------------------------------------------
         # 5. Validate codes
@@ -520,8 +543,11 @@ class HealthcarePricingPipeline:
         # on an empty query and the decision has nothing to select.
         #
         # A payer or hospital filter alone is enough to answer usefully, so this
-        # fires only when there is genuinely nothing left to price against.
-        if (
+        # fires only when there is genuinely nothing left to price against, or when
+        # the codes were dropped because none describes the procedure: the hospital
+        # filter alone would then price that hospital's whole file.
+        no_match = bool(output.get("no_matching_code"))
+        if no_match or (
             not output["cpt_list"]
             and not output["hcpcs_list"]
             and not hospitals
@@ -530,19 +556,33 @@ class HealthcarePricingPipeline:
             total_time = time.perf_counter() - pipeline_start
 
             log("\n" + "=" * 80)
-            log("NO PRICE ANSWER — nothing in this question could be priced.")
-            log("No billing code, payer or hospital was identified, so filtering the")
-            log("MRF would match the entire published file. The run stops here")
-            log("rather than presenting unrelated prices as an answer.")
+            if no_match:
+                log("NO PRICE ANSWER — no billing code describes this procedure.")
+                log("The run stops here rather than quoting the nearest real procedure.")
+            else:
+                log("NO PRICE ANSWER — nothing in this question could be priced.")
+                log("No billing code, payer or hospital was identified, so filtering the")
+                log("MRF would match the entire published file. The run stops here")
+                log("rather than presenting unrelated prices as an answer.")
             log("=" * 80)
 
-            answer = (
-                "I could not identify a medical service or procedure in that "
-                "question, so there is nothing to price.\n\n"
-                "Try naming the test or service directly — for example \"How much "
-                "does a diagnostic mammogram cost?\" — and the hospital and "
-                "insurance plan if you know them."
-            )
+            if no_match:
+                named_procedure = ", ".join(str(m) for m in categorized.get("medical") or []) \
+                    or "that procedure"
+                answer = (
+                    f"I could not find a billing code that describes \"{named_procedure}\", "
+                    "so I have no published price for it.\n\n"
+                    "It may go by another name. If you have a CPT or HCPCS code from "
+                    "your provider, ask with the code and I can look up its price."
+                )
+            else:
+                answer = (
+                    "I could not identify a medical service or procedure in that "
+                    "question, so there is nothing to price.\n\n"
+                    "Try naming the test or service directly — for example \"How much "
+                    "does a diagnostic mammogram cost?\" — and the hospital and "
+                    "insurance plan if you know them."
+                )
 
             log("\nFINAL ANSWER:")
             log(answer)
@@ -566,7 +606,7 @@ class HealthcarePricingPipeline:
                 "answer": answer,
                 "route": route,
                 "total_seconds": total_time,
-                "stopped": "nothing_to_filter",
+                "stopped": "no_matching_code" if no_match else "nothing_to_filter",
             }
 
         code_plausible = sql_answer(

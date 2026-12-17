@@ -340,3 +340,21 @@ def test_consensus_prompt_hides_order_and_score_and_says_choose_by_meaning():
     assert "the order means nothing" in prompt
     assert "Never choose a code because it is first" in prompt
     assert '"source": "search+model"' in prompt
+
+
+def test_propose_and_decide_prompts_have_a_no_code_path():
+    """A procedure that does not exist gets empty lists, not the code of the real
+    procedure it resembles."""
+    from pt_healthcare.prompts import build_proposal_prompt
+
+    proposal = build_proposal_prompt(["x"], "q")
+    assert "does not exist, return empty lists" in proposal
+    assert "Do not give the code of the plain procedure it resembles" in proposal
+
+    consensus = build_decision_prompt(
+        {"medical": ["x"], "consensus": True, "cpt_candidates": [], "hcpcs_candidates": []}, "q")
+    assert 'set "use_codes" to "none" and return empty lists' in consensus
+    assert "Do not choose the\n  nearest code" in consensus
+
+    search = build_decision_prompt({"medical": ["x"], "cpt_candidates": [], "hcpcs_candidates": []}, "q")
+    assert '"none" with empty lists' in search

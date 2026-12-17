@@ -943,3 +943,59 @@ def test_the_vllm_client_continues_a_started_reply(monkeypatch):
     completions = client.complete_batch([("plain question", 8), (started, 8)])
     assert len(completions) == 2
     assert "continue_final_message" not in calls[-2] and calls[-1]["continue_final_message"]
+
+
+class SaysNoCode(StubClient):
+    """Extracts ``medical``, proposes no code, then picks 77065 anyway."""
+
+    def __init__(self, medical):
+        super().__init__()
+        self.medical = medical
+
+    def complete(self, prompt, max_tokens=None):
+        if prompt.lstrip().startswith("You are a healthcare-query entity extractor"):
+            self.reply = json.dumps({"medical": [self.medical], "hospital": [],
+                                     "insurer": [], "medication": []})
+        elif prompt.startswith("Name the billing codes"):
+            self.reply = '{"cpt_list": [], "hcpcs_list": []}'
+        elif prompt.startswith("Choose the billing code"):
+            self.reply = '{"use_codes": "cpt", "cpt_list": ["77065"], "hcpcs_list": []}'
+        else:
+            self.reply = ""
+        return super().complete(prompt, max_tokens)
+
+
+def _guard_run(tmp_path, medical):
+    from pt_healthcare.eval_runner import evaluate
+
+    out = tmp_path / "run.jsonl"
+    report = evaluate(_one_case(tmp_path), db=_tiny_db(tmp_path / "tiny.duckdb"),
+                      client=SaysNoCode(medical), out=out, report_path=None, progress=None,
+                      decide_mode="consensus")
+    return json.loads(out.read_text().splitlines()[0]), report
+
+
+def test_no_code_from_the_model_and_an_unexplained_word_drops_the_pick(tmp_path):
+    """The model named no code for the procedure, then picked the nearest real one: the
+    pick does not describe "holographic", so no code and no price."""
+    record, report = _guard_run(tmp_path, "holographic mammogram")
+
+    assert record["codes_pred"] == [] and record["rows_pred"] == []
+    assert record["no_code_guard"] == {"dropped": ["77065"], "unsupported": ["holographic"]}
+    assert report["abstention"]["no_code_guard"]["fired"] == 1
+    assert report["run"]["no_code_guard"] is True
+
+
+def test_a_pick_that_describes_the_procedure_survives_an_empty_proposal(tmp_path):
+    record, _ = _guard_run(tmp_path, "diagnostic mammography, unilateral")
+
+    assert record["codes_pred"] == ["77065"]
+    assert "no_code_guard" not in record
+
+
+def test_the_no_code_guard_can_be_turned_off(tmp_path, monkeypatch):
+    monkeypatch.setenv("PT_NO_CODE_GUARD", "0")
+    record, _ = _guard_run(tmp_path, "holographic mammogram")
+
+    assert record["codes_pred"] == ["77065"]
+    assert "no_code_guard" not in record
